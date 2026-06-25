@@ -1,0 +1,14 @@
+# 环境变量（密码）
+.env
+.env.local
+.env.*.local
+
+# 依赖
+node_modules/
+.nuxt/
+.output/
+dist/
+
+# 日志
+*.log
+npm-debug.log*

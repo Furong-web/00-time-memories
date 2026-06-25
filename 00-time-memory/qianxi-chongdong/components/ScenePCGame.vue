@@ -1,0 +1,797 @@
+<template>
+  <div class="pc-puzzle-container">
+    <div class="ambient-bg"></div>
+
+    <div class="puzzle-wrapper">
+      <!-- ===== 标题 ===== -->
+      <div class="puzzle-header">
+        <span class="puzzle-icon">💻</span>
+        <h2>台式电脑 · 开机</h2>
+        <span class="puzzle-sub">{{ isUnlocked ? '🎮 游戏已启动' : '打开电脑 找回当年的小游戏' }}</span>
+      </div>
+
+      <!-- ===== 电脑主体 ===== -->
+      <div class="pc-box">
+        <!-- 显示器 -->
+        <div class="monitor" :class="{ 'monitor-on': isPoweredOn }">
+          <div class="monitor-screen">
+            <!-- 未开机 -->
+            <div v-if="!isPoweredOn" class="screen-off">
+              <span>🖥️</span>
+              <span class="off-text">按下主机电源</span>
+            </div>
+            <!-- 开机中：Windows XP 启动画面 -->
+            <div v-else-if="!isBootComplete" class="screen-booting">
+              <div class="boot-logo">🪟 Windows XP</div>
+              <div class="boot-loading-bar">
+                <div class="boot-loading-fill" :style="{ width: bootProgress + '%' }"></div>
+              </div>
+              <div class="boot-text">正在启动...</div>
+            </div>
+            <!-- 已开机 -->
+            <div v-else class="screen-on">
+              <!-- XP 经典桌面壁纸（真实图片） -->
+              <div class="xp-wallpaper"></div>
+
+              <!-- 桌面图标 -->
+              <div class="desktop-icons">
+                <div class="desktop-icon" :class="{ 'icon-clicked': gameLaunched }">
+                  <span class="icon-box">📁</span>
+                  <span class="icon-label">我的电脑</span>
+                </div>
+                <div 
+                  class="desktop-icon game-icon" 
+                  :class="{ 'icon-clicked': gameLaunched }"
+                  @click="launchGame"
+                >
+                  <span class="icon-box">🎮</span>
+                  <span class="icon-label">小游戏.exe</span>
+                </div>
+              </div>
+
+              <!-- 游戏窗口 -->
+              <div v-if="gameLaunched && !winMinimized" class="game-screen-overlay">
+                <div class="game-window" :class="{ 'win-maximized': winMaximized }">
+                  <div class="game-titlebar">
+                    <span>🎮 森林冰火人</span>
+                    <span class="win-btns">
+                      <button class="win-btn" @click="minimizeWin" title="最小化">—</button>
+                      <button class="win-btn" @click="toggleMaximize" title="最大化">{{ winMaximized ? '❐' : '□' }}</button>
+                      <button class="win-btn win-close" @click="closeWin" title="关闭">✕</button>
+                    </span>
+                  </div>
+                  <div class="game-content" style="padding:0;">
+                    <img src="/images/fireboy-watergirl.png" class="game-screenshot" alt="森林冰火人" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- XP 任务栏 -->
+              <div class="xp-taskbar">
+                <div class="start-btn-wrapper">
+                  <span class="start-btn" @click.stop="startMenuOpen = !startMenuOpen">🪟 开始</span>
+                  <!-- XP 开始菜单 -->
+                  <div v-if="startMenuOpen" class="start-menu" @click.stop>
+                    <div class="start-menu-header">
+                      <span class="user-avatar">👤</span>
+                      <span class="user-name">千禧回忆</span>
+                    </div>
+                    <div class="start-menu-body">
+                      <div class="menu-section">
+                        <div class="menu-item" @click="startMenuOpen = false">
+                          <span>🖥️</span>
+                          <span>我的电脑</span>
+                        </div>
+                        <div class="menu-item" @click="startMenuOpen = false">
+                          <span>🎮</span>
+                          <span>森林冰火人</span>
+                        </div>
+                      </div>
+                      <div class="menu-divider"></div>
+                      <div class="menu-section">
+                        <div class="menu-item shutdown-btn" @click="shutdown">
+                          <span>🔌</span>
+                          <span>关机</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="start-menu-footer">
+                      <span>🪟 Windows XP</span>
+                    </div>
+                  </div>
+                </div>
+                <span class="task-item" v-if="gameLaunched" @click="winMinimized = false" :class="{ 'task-active': !winMinimized }">🎮 森林冰火人</span>
+                <span class="task-time">{{ xpTime }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="monitor-stand"></div>
+          <div class="monitor-base"></div>
+        </div>
+
+        <!-- 主机（可点击开机） -->
+        <div class="pc-tower" @click="powerOn">
+          <div class="tower-body">
+            <div class="power-button" :class="{ 'power-on': isPoweredOn }">
+              <span>{{ isPoweredOn ? '🟢' : '⏻' }}</span>
+            </div>
+            <div class="drive-slot">💿</div>
+            <div class="usb-ports">🔌🔌</div>
+          </div>
+          <div class="tower-label">点击主机开机</div>
+        </div>
+      </div>
+
+      <!-- ===== 宝藏（结果页才显示） ===== -->
+      <div v-if="gameLaunched" class="treasure-reveal-pc">
+        <div class="treasure-card">
+          <span class="treasure-emoji">🎮</span>
+          <div class="treasure-info">
+            <span class="treasure-name">双人小游戏 · 森林冰火人</span>
+            <span class="treasure-year">📅 2010年 · 4399经典</span>
+          </div>
+          <button class="treasure-btn" @click="showDetailPc = !showDetailPc">
+            {{ showDetailPc ? '收起' : '查看详情' }}
+          </button>
+          <div v-if="showDetailPc" class="treasure-detail">
+            <p>🔥❄️ 冰人和火人互相配合，躲避陷阱、收集钻石、一起到达终点。</p>
+            <p class="treasure-memory">💭 和同桌约好，周五晚上在 QQ 上联机，结果总是被爸妈催"该关机了"。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 提示 ===== -->
+      <div class="clue-area">
+        <div class="clue-icon">💡</div>
+        <div class="clue-text">
+          <span v-if="!isPoweredOn">点击 <strong>主机</strong> 开机</span>
+          <span v-else-if="!isBootComplete">⏳ 等待 Windows XP 启动……</span>
+          <span v-else-if="!gameLaunched">双击桌面 <strong>"小游戏.exe"</strong></span>
+          <span v-else style="color:#ffd700;">🎮 已通关！点击底部 📼 继续旅程</span>
+        </div>
+      </div>
+
+      <button class="reset-btn" @click="resetPcPuzzle">⟳ 重置</button>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, onUnmounted } from 'vue'
+
+const emit = defineEmits(['complete', 'unlock'])
+
+// ===== 状态 =====
+const isPoweredOn = ref(false)
+const isBootComplete = ref(false)
+const bootProgress = ref(0)
+const gameLaunched = ref(false)
+const winMinimized = ref(false)
+const winMaximized = ref(false)
+const xpTime = ref('9:41')
+const startMenuOpen = ref(false)
+const showDetailPc = ref(false)
+let bootTimer = null
+let gameTimer = null
+
+// ===== 开机 =====
+const powerOn = () => {
+  if (isPoweredOn.value || isBootComplete.value) return
+  
+  isPoweredOn.value = true
+  if (navigator.vibrate) navigator.vibrate(20)
+  
+  // 模拟 XP 启动进度条
+  bootProgress.value = 0
+  let progress = 0
+  bootTimer = setInterval(() => {
+    progress += Math.random() * 6 + 2
+    if (progress >= 100) {
+      progress = 100
+      clearInterval(bootTimer)
+      isBootComplete.value = true
+      if (navigator.vibrate) navigator.vibrate([30, 20])
+    }
+    bootProgress.value = progress
+  }, 120)
+}
+
+// ===== 启动游戏 =====
+const launchGame = () => {
+  if (!isBootComplete.value || gameLaunched.value) return
+  gameLaunched.value = true
+  emit('unlock')
+  if (navigator.vibrate) navigator.vibrate([20, 20, 20])
+  setTimeout(() => emit('complete'), 500)
+}
+
+// ===== 窗口控制 =====
+const minimizeWin = () => { winMinimized.value = true }
+const toggleMaximize = () => { winMaximized.value = !winMaximized.value }
+const closeWin = () => {
+  gameLaunched.value = false
+  winMinimized.value = false
+  winMaximized.value = false
+}
+
+// ===== 关机 =====
+const shutdown = () => {
+  startMenuOpen.value = false
+  isPoweredOn.value = false
+  isBootComplete.value = false
+  bootProgress.value = 0
+  gameLaunched.value = false
+  if (navigator.vibrate) navigator.vibrate([50, 20])
+}
+
+// ===== 点击外部关闭开始菜单 =====
+onMounted(() => {
+  const closeMenu = () => { startMenuOpen.value = false }
+  document.addEventListener('click', closeMenu)
+  onUnmounted(() => document.removeEventListener('click', closeMenu))
+})
+
+// ===== 重置 =====
+const resetPcPuzzle = () => {
+  isPoweredOn.value = false
+  isBootComplete.value = false
+  bootProgress.value = 0
+  gameLaunched.value = false
+  winMinimized.value = false
+  winMaximized.value = false
+  showDetailPc.value = false
+  clearInterval(bootTimer)
+  bootTimer = null
+}
+
+onUnmounted(() => {
+  clearInterval(bootTimer)
+})
+</script>
+
+<style scoped>
+/* ===== 全局 ===== */
+.pc-puzzle-container {
+  width: 100vw;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at center, #1a120e 0%, #0a0604 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+.ambient-bg {
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(ellipse at 30% 40%, rgba(180,140,100,0.03) 0%, transparent 60%);
+  pointer-events: none;
+}
+.puzzle-wrapper {
+  width: 100%;
+  max-width: 420px;
+  background: linear-gradient(145deg, #2a1f16, #1a100a);
+  border-radius: 32px;
+  padding: 24px 20px 28px;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.8);
+  border: 1px solid rgba(255,255,255,0.03);
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== 标题 ===== */
+.puzzle-header {
+  text-align: center;
+  margin-bottom: 20px;
+  color: #c4b8a8;
+}
+.puzzle-icon { font-size: 28px; display: block; }
+.puzzle-header h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 4px 0 0;
+  letter-spacing: 4px;
+  color: #e8ddd0;
+}
+.puzzle-sub {
+  font-size: 12px;
+  color: rgba(255,255,255,0.2);
+  letter-spacing: 2px;
+}
+
+/* ===== 电脑 ===== */
+.pc-box {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: flex-end;
+}
+
+/* 显示器 */
+.monitor {
+  flex: 2;
+  background: #222;
+  border-radius: 12px 12px 0 0;
+  padding: 10px 10px 0;
+  border: 2px solid #444;
+  border-bottom: none;
+  transition: all 0.5s ease;
+}
+.monitor.monitor-on {
+  border-color: #555;
+}
+.monitor-screen {
+  background: #0a0a0a;
+  border-radius: 6px;
+  min-height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  position: relative;
+  overflow: hidden;
+}
+/* 未开机 */
+.screen-off {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 40px;
+  color: rgba(255,255,255,0.05);
+}
+.off-text { font-size: 12px; color: rgba(255,255,255,0.05); }
+
+/* 开机中 */
+.screen-booting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.boot-logo {
+  font-size: 18px;
+  font-weight: bold;
+  color: rgba(255,255,255,0.2);
+  letter-spacing: 2px;
+}
+.boot-loading-bar {
+  width: 80%;
+  height: 6px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.boot-loading-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4ecdc4, #44b39f);
+  border-radius: 4px;
+  transition: width 0.1s linear;
+}
+.boot-text { font-size: 12px; color: rgba(255,255,255,0.1); }
+
+/* ===== 桌面（XP 风格） ===== */
+.screen-on {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 150px;
+  position: relative;
+}
+
+/* XP 经典壁纸（真实图片） */
+.xp-wallpaper {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  border-radius: 4px;
+  background: url('/images/xp-bliss.png') center / cover no-repeat;
+  z-index: 0;
+}
+
+/* 桌面图标（左上角排列） */
+.desktop-icons {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  align-items: flex-start;
+}
+.desktop-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 4px 12px 4px 6px;
+  border-radius: 4px;
+  transition: all 0.15s;
+  width: fit-content;
+  border: 1px solid transparent;
+}
+.desktop-icon:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.15);
+}
+.icon-box {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.desktop-icon .icon-label {
+  font-size: 11px;
+  color: #e8e0d0;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+  white-space: nowrap;
+}
+.game-icon:hover .icon-box {
+  background: rgba(255,215,0,0.06);
+}
+.desktop-icon.icon-clicked {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+/* ===== 游戏窗口（XP 风格浮动窗口） ===== */
+.game-screen-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  animation: fadeInWindow 0.3s ease;
+}
+@keyframes fadeInWindow {
+  0% { transform: scale(0.9); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.game-window {
+  width: 85%;
+  max-width: 280px;
+  background: #ece9d8;
+  border: 2px solid #0055e5;
+  border-radius: 8px 8px 0 0;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+  overflow: hidden;
+}
+.game-titlebar {
+  background: linear-gradient(90deg, #0055e5, #4a8aff);
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.win-btns {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.game-content {
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: #d4d0c8;
+  position: relative;
+}
+.game-emoji { font-size: 40px; }
+.game-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #1a1a1a;
+}
+.game-sub {
+  font-size: 11px;
+  color: #666;
+}
+.game-window-wide { max-width: 320px; }
+.win-maximized { max-width: 100% !important; width: 95%; }
+.win-btn {
+  background: none; border: none; color: white; font-size: 12px;
+  cursor: pointer; padding: 0 4px; opacity: 0.7; font-family: inherit;
+  line-height: 1; min-width: 16px; text-align: center;
+}
+.win-btn:hover { opacity: 1; background: rgba(255,255,255,0.1); }
+.win-close:hover { background: #c04040; }
+.task-item { cursor: pointer; }
+.task-item:hover { background: rgba(255,255,255,0.12); }
+.task-active { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.08); }
+.game-screenshot {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 0 0 6px 6px;
+}
+
+
+
+/* ===== XP 任务栏 ===== */
+.xp-taskbar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 26px;
+  background: linear-gradient(180deg, #3c6db5 0%, #2450a0 50%, #1a3d7a 100%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  z-index: 3;
+  border-radius: 0 0 4px 4px;
+}
+.start-btn-wrapper {
+  position: relative;
+}
+.start-btn {
+  background: linear-gradient(180deg, #4a8a30 0%, #3a7a20 100%);
+  color: white;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 0 6px 6px 0;
+  cursor: pointer;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  text-shadow: 0 1px 1px rgba(0,0,0,0.3);
+  user-select: none;
+}
+.start-btn:active { opacity: 0.8; }
+
+/* ===== XP 开始菜单 ===== */
+.start-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 200px;
+  background: #d4d0c8;
+  border: 2px solid #0055e5;
+  border-radius: 8px 8px 0 0;
+  box-shadow: 4px -4px 20px rgba(0,0,0,0.5);
+  z-index: 10;
+  font-size: 12px;
+  overflow: hidden;
+  animation: menuSlide 0.15s ease-out;
+}
+@keyframes menuSlide {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.start-menu-header {
+  background: linear-gradient(180deg, #0055e5, #3a7ae0);
+  color: white;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.user-avatar { font-size: 28px; }
+.user-name { font-weight: 600; font-size: 14px; }
+.start-menu-body { padding: 4px 0; }
+.menu-section { display: flex; flex-direction: column; }
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: all 0.1s;
+  color: #1a1a1a;
+}
+.menu-item:hover {
+  background: #3a7ae0;
+  color: white;
+}
+.menu-item span:first-child { font-size: 18px; width: 24px; text-align: center; }
+.menu-divider {
+  height: 1px;
+  background: #b8b4a8;
+  margin: 2px 8px;
+}
+.shutdown-btn:hover {
+  background: #c04040;
+  color: white;
+}
+.start-menu-footer {
+  background: #c0bbb0;
+  padding: 4px 12px;
+  font-size: 10px;
+  color: #666;
+  border-top: 1px solid #b0aca0;
+}
+.task-item {
+  font-size: 10px;
+  color: rgba(255,255,255,0.6);
+  background: rgba(255,255,255,0.08);
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: 1px solid rgba(255,255,255,0.04);
+}
+.task-time {
+  margin-left: auto;
+  font-size: 10px;
+  color: rgba(255,255,255,0.4);
+  padding-right: 4px;
+}
+
+.monitor-stand {
+  width: 30%;
+  height: 6px;
+  background: #333;
+  margin: 0 auto;
+  border-radius: 0 0 2px 2px;
+}
+.monitor-base {
+  width: 50%;
+  height: 4px;
+  background: #2a2a2a;
+  margin: 0 auto;
+  border-radius: 0 0 4px 4px;
+}
+
+/* 主机 */
+.pc-tower {
+  flex: 1;
+  background: #222;
+  border-radius: 6px;
+  padding: 10px 8px 12px;
+  border: 2px solid #3a3a3a;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 150px;
+  justify-content: center;
+}
+.pc-tower:hover {
+  border-color: rgba(255,215,0,0.08);
+}
+.tower-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+.power-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.02);
+  border: 2px solid rgba(255,255,255,0.04);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  transition: all 0.3s;
+}
+.power-button.power-on {
+  border-color: #4ecdc4;
+  background: rgba(78,205,196,0.04);
+}
+.drive-slot {
+  font-size: 14px;
+  color: rgba(255,255,255,0.03);
+}
+.usb-ports {
+  font-size: 10px;
+  color: rgba(255,255,255,0.02);
+  letter-spacing: 4px;
+}
+.tower-label {
+  font-size: 10px;
+  color: rgba(255,255,255,0.05);
+  margin-top: 4px;
+}
+
+/* ===== 宝藏 ===== */
+.treasure-reveal-pc {
+  animation: slideUpPc 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes slideUpPc {
+  0% { transform: translateY(16px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.treasure-card {
+  background: linear-gradient(145deg, rgba(255,215,0,0.04), rgba(255,215,0,0.01));
+  border: 1px solid rgba(255,215,0,0.08);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.treasure-emoji { font-size: 28px; }
+.treasure-info { flex: 1; display: flex; flex-direction: column; }
+.treasure-name { font-size: 15px; font-weight: 600; color: #e8ddd0; }
+.treasure-year { font-size: 11px; color: rgba(255,255,255,0.2); }
+.treasure-btn {
+  background: rgba(255,215,0,0.08);
+  border: none;
+  color: #ffd700;
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.treasure-btn:hover { background: rgba(255,215,0,0.15); }
+.treasure-detail {
+  width: 100%;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255,255,255,0.03);
+}
+.treasure-detail p {
+  font-size: 13px;
+  color: rgba(255,255,255,0.4);
+  line-height: 1.6;
+  margin: 4px 0;
+}
+.treasure-detail .treasure-memory {
+  color: rgba(255,255,255,0.2);
+  font-size: 12px;
+}
+
+/* ===== 提示 ===== */
+.clue-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255,255,255,0.02);
+  border-radius: 16px;
+  padding: 10px 16px;
+  border: 1px solid rgba(255,255,255,0.02);
+  margin-bottom: 12px;
+}
+.clue-icon { font-size: 16px; }
+.clue-text {
+  font-size: 13px;
+  color: rgba(255,255,255,0.3);
+}
+.clue-text strong { color: #ffd700; font-weight: 600; }
+
+/* ===== 重置 ===== */
+.reset-btn {
+  display: block;
+  margin: 4px auto 0;
+  background: none;
+  border: 1px solid rgba(255,255,255,0.03);
+  color: rgba(255,255,255,0.08);
+  padding: 6px 20px;
+  border-radius: 30px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.3s;
+  letter-spacing: 2px;
+}
+.reset-btn:hover {
+  color: rgba(255,255,255,0.2);
+  border-color: rgba(255,255,255,0.06);
+}
+
+@media (max-width: 480px) {
+  .puzzle-wrapper { padding: 16px; }
+  .puzzle-header h2 { font-size: 17px; }
+  .pc-box { flex-direction: column; align-items: center; }
+  .monitor { width: 100%; }
+  .pc-tower { width: 60%; min-height: 60px; flex-direction: row; }
+  .tower-body { flex-direction: row; gap: 10px; }
+  .tower-label { display: none; }
+}
+</style>

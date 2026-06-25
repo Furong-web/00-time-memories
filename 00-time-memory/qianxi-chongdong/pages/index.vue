@@ -1,0 +1,412 @@
+<template>
+  <div class="scene-manager">
+    <transition name="scene" mode="out-in">
+      <SceneClassroom v-if="currentScene === 0" key="s0" @complete="onComplete(0)" @unlock="onUnlock(0)" />
+      <second v-else-if="currentScene === 1" key="s1" @complete="onComplete(1)" @unlock="onUnlock(1)" />
+      <ScenePCGame v-else-if="currentScene === 2" key="s2" @complete="onComplete(2)" @unlock="onUnlock(2)" />
+      <SceneMP3 v-else-if="currentScene === 3" key="s3" @complete="onComplete(3)" @unlock="onUnlock(3)" />
+      <SceneBasketball v-else-if="currentScene === 4" key="s4" @complete="onComplete(4)" @unlock="onUnlock(4)" @go-to-letter="goToScene(5)" />
+      <Letter10years v-else-if="currentScene === 5" key="s5" @complete="onComplete(5)" @unlock="onUnlock(5)" @restart="restart" />
+      <!-- 全部完成 -->
+      <div v-else key="end" class="ending-screen">
+        <div class="ending-content">
+          <div class="ending-badge">🎉</div>
+          <h1 class="ending-title">千禧回忆 · 全部解锁</h1>
+          <p class="ending-desc">你已找回了 6 段属于 00 后的青春记忆</p>
+          <div class="ending-trophies">
+            <div class="trophy"><span>📼</span><span>磁带随身听</span></div>
+            <div class="trophy"><span>📱</span><span>翻盖手机 · QQ空间</span></div>
+            <div class="trophy"><span>💻</span><span>台式电脑 · 小游戏</span></div>
+            <div class="trophy"><span>🎵</span><span>MP3播放器</span></div>
+            <div class="trophy"><span>🏀</span><span>操场 · 篮球</span></div>
+            <div class="trophy"><span>📮</span><span>给未来10年的信</span></div>
+          </div>
+          <button class="replay-btn" @click="restart">🔄 重新体验</button>
+        </div>
+      </div>
+    </transition>
+
+    <div class="scene-indicator" v-if="currentScene < 6">
+      <div v-for="(l, i) in labels" :key="i" class="indicator-item"
+        :class="{ active: currentScene===i, done: completed[i], locked: !canGo(i) }"
+        @click="canGo(i) && goToScene(i)">
+        <div class="indicator-dot">
+          <span v-if="completed[i]" class="check">✓</span>
+          <span v-else class="icon">{{ l.icon }}</span>
+        </div>
+        <span class="text">{{ l.text }}</span>
+      </div>
+      <div v-if="allDone" class="indicator-item summary-btn" @click="currentScene = 6">
+        <div class="indicator-dot">🏆</div>
+        <span class="text">总结</span>
+      </div>
+    </div>
+
+    <!-- 音乐控制按钮 -->
+    <div v-if="showLyric" class="music-toggle" @click="globalToggle" :title="showLyric ? '暂停背景音乐' : '播放背景音乐'">
+      <span class="mode-icon">{{ showLyric ? '🔊' : '🔇' }}</span>
+      <span class="mode-label">{{ showLyric ? '暂停' : '播放' }}</span>
+    </div>
+
+    <!-- 测试/正式模式切换 -->
+    <div class="mode-toggle" @click="testMode = !testMode" :title="testMode ? '点击切换为正式模式' : '点击切换为测试模式'">
+      <span class="mode-icon">{{ testMode ? '🧪' : '🎮' }}</span>
+      <span class="mode-label">{{ testMode ? '测试' : '正式' }}</span>
+    </div>
+
+    <!-- 数据库状态指示器 -->
+    <div class="db-status" :title="dbStatusText">
+      <span class="db-dot" :class="dbMode"></span>
+      <span class="db-label">{{ dbMode === 'mysql' ? 'DB' : '内存' }}</span>
+    </div>
+
+    <!-- ===== 弹幕墙 + 未来信 ===== -->
+    <div class="wall-btn" @click="toggleWall">
+      <span>💬</span>
+    </div>
+
+    <div v-if="wallOpen" class="wall-overlay" @click.self="wallOpen = false">
+      <div class="wall-panel">
+        <div class="wall-header">
+          <span>💬 回忆留言墙</span>
+          <button class="wall-close" @click="wallOpen = false">✕</button>
+        </div>
+        <div class="wall-tabs">
+          <button :class="{ active: wallTab === 'msg' }" @click="wallTab = 'msg'">📝 留言弹幕</button>
+          <button :class="{ active: wallTab === 'letter' }" @click="wallTab = 'letter'">📮 未来信</button>
+        </div>
+        <div class="wall-body">
+          <!-- 留言弹幕 -->
+          <div v-if="wallTab === 'msg'" class="wall-list">
+            <div v-if="wallMessages.length === 0" class="wall-empty">还没有留言，去 QQ 空间留言板留言吧~</div>
+            <div v-for="(m, i) in wallMessages" :key="i" class="wall-item msg-item">
+              <span class="wall-avatar">{{ m.user_name?.slice(0,1) || '👤' }}</span>
+              <div class="wall-content">
+                <span class="wall-name">{{ m.user_name }}</span>
+                <span class="wall-text">{{ m.message }}</span>
+                <span class="wall-time">{{ formatWallTime(m.created_at) }}</span>
+              </div>
+            </div>
+          </div>
+          <!-- 未来信 -->
+          <div v-if="wallTab === 'letter'" class="wall-list">
+            <div v-if="wallLetters.length === 0" class="wall-empty">还没有人写过信，去给十年后的自己写一封吧~</div>
+            <div v-for="(l, i) in wallLetters" :key="i" class="wall-item letter-item">
+              <span class="wall-avatar">📮</span>
+              <div class="wall-content">
+                <span class="wall-name">{{ l.user_name }} · 写给 {{ l.target_year }} 年后</span>
+                <span class="wall-text letter-text">{{ l.content }}</span>
+                <span class="wall-time">{{ formatWallTime(l.created_at) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wall-footer">{{ wallMessages.length }} 条留言 · {{ wallLetters.length }} 封信
+          <NuxtLink to="/wall" class="wall-fullscreen-link">全屏弹幕 →</NuxtLink>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useAudioPlayer } from '~/composables/useAudioPlayer'
+
+const { isPlaying: showLyric, togglePlay: globalToggle } = useAudioPlayer()
+
+// ===== 数据库状态 =====
+const dbMode = ref('checking')
+const dbStatusText = computed(() => {
+  if (dbMode.value === 'mysql') return 'MySQL 数据库已连接'
+  if (dbMode.value === 'memory') return '内存存储模式（数据重启后丢失）'
+  return '正在检测数据库...'
+})
+
+const checkDbHealth = async () => {
+  try {
+    const res = await $fetch('/api/health')
+    dbMode.value = res.data?.dbMode || 'memory'
+  } catch (e) {
+    dbMode.value = 'memory'
+    console.warn('⚠️ 数据库健康检查失败:', e.message)
+  }
+}
+
+// ===== 弹幕墙 + 未来信 =====
+const wallOpen = ref(false)
+const wallTab = ref('msg')
+const wallMessages = ref([])
+const wallLetters = ref([])
+
+const toggleWall = async () => {
+  wallOpen.value = !wallOpen.value
+  if (wallOpen.value) {
+    try {
+      const [msgRes, letterRes] = await Promise.all([
+        $fetch('/api/messages'),
+        $fetch('/api/future-letters'),
+      ])
+      wallMessages.value = msgRes.data || []
+      wallLetters.value = letterRes.data || []
+    } catch (e) {
+      console.warn('加载留言/信件失败:', e.message)
+    }
+  }
+}
+
+const formatWallTime = (t) => {
+  if (!t) return ''
+  const d = new Date(t)
+  return `${d.getFullYear()}-${(d.getMonth()+1).toString().padStart(2,'0')}-${d.getDate().toString().padStart(2,'0')} ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`
+}
+
+const labels = [
+  { icon: '📻', text: '三年（1）班' },
+  { icon: '📱', text: 'QQ空间' },
+  { icon: '💻', text: '小游戏' },
+  { icon: '🎵', text: 'MP3' },
+  { icon: '🏀', text: '篮球' },
+  { icon: '📮', text: '信件' },
+]
+
+const TOTAL = 6
+const currentScene = ref(0)
+const completed = ref(Array(TOTAL).fill(false))
+const testMode = ref(true)  // true=测试模式（任意跳转） false=正式模式（顺序解锁）
+
+// ===== 用户标识（localStorage 持久化） =====
+const getUserId = () => {
+  let id = null
+  if (typeof window !== 'undefined') {
+    id = localStorage.getItem('qianxi_user_id')
+    if (!id) {
+      id = 'user_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
+      localStorage.setItem('qianxi_user_id', id)
+    }
+  }
+  return id || 'default_user'
+}
+const userId = ref('')
+
+// ===== 加载进度 =====
+const loadProgress = async () => {
+  try {
+    const res = await $fetch('/api/progress', { query: { userId: userId.value } })
+    if (res.success && res.data) {
+      const { currentLevel, unlockedItems } = res.data
+      // 恢复已完成的场景（based on unlockedItems）
+      if (unlockedItems && unlockedItems.length > 0) {
+        for (let i = 0; i < unlockedItems.length && i < TOTAL; i++) {
+          completed.value[i] = true
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('⚠️ 加载进度失败（后端未启动或无数据库）:', e.message)
+  }
+}
+
+// ===== 保存进度 =====
+const saveProgress = async (sceneIndex) => {
+  try {
+    await $fetch('/api/progress', {
+      method: 'POST',
+      body: {
+        userId: userId.value,
+        level: sceneIndex + 2,  // 下一个关卡
+        unlockedItem: sceneIndex
+      }
+    })
+  } catch (e) {
+    console.warn('⚠️ 保存进度失败:', e.message)
+  }
+}
+
+// ===== 场景完成 & 解锁 =====
+const onComplete = (i) => {
+  completed.value[i] = true
+  saveProgress(i)
+}
+
+const onUnlock = (i) => {
+  // 解锁事件：当前场景的谜题被解开
+  if (i > 0 && !completed.value[i - 1]) {
+    // 前一个场景也标记为可访问（用于首次解锁连锁反应）
+  }
+  saveProgress(i)
+}
+
+const canGo = (i) => {
+  if (testMode.value) return true  // 测试模式：所有页面可点
+  // 正式模式：顺序解锁
+  if (i === currentScene.value) return true
+  if (completed.value[i]) return true
+  if (i === 0) return true
+  return completed.value[i - 1]
+}
+
+const goToScene = (i) => { currentScene.value = i }
+const allDone = computed(() => completed.value.every(Boolean))
+const restart = () => { currentScene.value = 0; completed.value = Array(TOTAL).fill(false); testMode.value = true }
+
+// ===== 页面挂载 =====
+onMounted(() => {
+  userId.value = getUserId()
+  loadProgress()
+  checkDbHealth()
+})
+</script>
+
+<style>
+.scene-enter-active,.scene-leave-active{transition:all .6s cubic-bezier(.55,0,.1,1)}
+.scene-enter-from{opacity:0;transform:scale(.92) translateY(30px)}
+.scene-leave-to{opacity:0;transform:scale(1.05) translateY(-20px)}
+
+.scene-indicator{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:rgba(0,0,0,.55);backdrop-filter:blur(16px);padding:8px 16px;border-radius:40px;border:1px solid rgba(255,255,255,.06);z-index:999;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+.indicator-item{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:30px;cursor:pointer;transition:all .3s;opacity:.35}
+.indicator-item.active{opacity:1;background:rgba(255,215,0,.08)}
+.indicator-item.done{opacity:.8}
+.indicator-item.done .indicator-dot{border-color:rgba(78,205,196,.5);background:rgba(78,205,196,.06)}
+.indicator-item.locked{opacity:.2;cursor:default;pointer-events:none}
+.indicator-item:not(.locked):hover{opacity:.9;background:rgba(255,255,255,.04)}
+.check{font-size:13px;font-weight:bold;color:#4ecdc4}
+.indicator-dot{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:12px;transition:all .3s}
+.indicator-item.active .indicator-dot{border-color:#ffd700;background:rgba(255,215,0,.06)}
+.icon{line-height:1}.text{font-size:11px;color:rgba(255,255,255,.5);white-space:nowrap}
+.indicator-item.active .text{color:#ffd700}
+.summary-btn{opacity:.7;margin-left:2px}.summary-btn:hover{opacity:1}
+.summary-btn .indicator-dot{border-color:#ffd700;background:rgba(255,215,0,.06);font-size:14px;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+
+.ending-screen{width:100vw;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#1a120e 0%,#0a0604 100%);font-family:'PingFang SC','Microsoft YaHei',sans-serif}
+.ending-content{text-align:center;padding:20px;max-width:500px}
+.ending-badge{font-size:72px;margin-bottom:12px;animation:bounce 1s cubic-bezier(.34,1.56,.64,1) infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.ending-title{font-size:28px;font-weight:900;color:#ffd700;text-shadow:0 0 40px rgba(255,215,0,.15);margin:0 0 10px;letter-spacing:3px}
+.ending-desc{font-size:16px;color:rgba(255,255,255,.3);margin:0 0 30px}
+.ending-trophies{display:flex;flex-direction:column;gap:10px;margin-bottom:32px}
+.trophy{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.03);padding:10px 20px;border-radius:16px;font-size:14px;color:rgba(255,255,255,.4);animation:slideIn .5s ease backwards}
+.trophy:nth-child(1){animation-delay:.1s}.trophy:nth-child(2){animation-delay:.18s}
+.trophy:nth-child(3){animation-delay:.26s}.trophy:nth-child(4){animation-delay:.34s}
+.trophy:nth-child(5){animation-delay:.42s}.trophy:nth-child(6){animation-delay:.5s}
+.trophy span:first-child{font-size:24px;width:36px;text-align:center}
+@keyframes slideIn{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+.replay-btn{background:linear-gradient(135deg,rgba(255,215,0,.08),rgba(255,215,0,.02));border:1px solid rgba(255,215,0,.12);color:#ffd700;padding:12px 40px;border-radius:30px;font-size:16px;cursor:pointer;transition:all .3s;letter-spacing:2px}
+.replay-btn:hover{background:rgba(255,215,0,.12);border-color:rgba(255,215,0,.2);box-shadow:0 4px 30px rgba(255,215,0,.06)}
+
+/* 音乐控制按钮 */
+.music-toggle{
+  position:fixed;top:16px;left:16px;z-index:1000;
+  display:flex;align-items:center;gap:6px;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(12px);
+  padding:5px 12px;border-radius:20px;
+  border:1px solid rgba(255,255,255,.06);cursor:pointer;
+  transition:all .3s;user-select:none
+}
+.music-toggle:hover{background:rgba(0,0,0,.7)}
+
+/* 模式切换按钮 */
+.mode-toggle{
+  position:fixed;top:16px;right:16px;z-index:1000;
+  display:flex;align-items:center;gap:6px;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(12px);
+  padding:5px 12px;border-radius:20px;
+  border:1px solid rgba(255,255,255,.06);cursor:pointer;
+  transition:all .3s;user-select:none
+}
+.mode-toggle:hover{background:rgba(0,0,0,.7)}
+.mode-icon{font-size:14px}
+.mode-label{font-size:11px;color:rgba(255,255,255,.5);white-space:nowrap}
+
+/* ===== 弹幕墙按钮 ===== */
+.wall-btn{position:fixed;top:56px;right:16px;z-index:1000;width:34px;height:34px;background:rgba(0,0,0,.5);backdrop-filter:blur(12px);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid rgba(255,255,255,.06);font-size:16px;transition:all .3s}
+.wall-btn:hover{background:rgba(0,0,0,.7);transform:scale(1.08)}
+/* 弹幕墙面板 */
+.wall-overlay{position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);z-index:2000;display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
+.wall-panel{width:90%;max-width:400px;max-height:70vh;background:linear-gradient(145deg,#2a1f16,#1a100a);border-radius:24px;border:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;overflow:hidden}
+.wall-header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.04);color:#ffd700;font-size:16px;font-weight:700;letter-spacing:2px}
+.wall-close{background:none;border:none;color:rgba(255,255,255,.3);font-size:20px;cursor:pointer;padding:4px 8px}
+.wall-tabs{display:flex;gap:4px;padding:8px 16px;border-bottom:1px solid rgba(255,255,255,.03)}
+.wall-tabs button{flex:1;background:none;border:1px solid rgba(255,255,255,.04);color:rgba(255,255,255,.2);padding:8px;border-radius:12px;font-size:13px;cursor:pointer;transition:all .3s;font-family:inherit}
+.wall-tabs button.active{color:#ffd700;border-color:rgba(255,215,0,.15);background:rgba(255,215,0,.04)}
+.wall-body{flex:1;overflow-y:auto;padding:8px 16px 16px}
+.wall-body::-webkit-scrollbar{width:3px}
+.wall-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.05);border-radius:4px}
+.wall-list{display:flex;flex-direction:column;gap:8px}
+.wall-empty{text-align:center;color:rgba(255,255,255,.1);font-size:13px;padding:30px 0}
+.wall-item{display:flex;gap:10px;background:rgba(255,255,255,.02);border-radius:12px;padding:10px 12px;border:1px solid rgba(255,255,255,.02)}
+.wall-avatar{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.wall-content{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.wall-name{font-size:11px;color:rgba(255,255,255,.15)}
+.wall-text{font-size:13px;color:rgba(255,255,255,.35);line-height:1.5;word-break:break-all}
+.wall-text.letter-text{font-style:italic;color:rgba(255,215,0,.25)}
+.wall-time{font-size:10px;color:rgba(255,255,255,.06)}
+.wall-footer{text-align:center;font-size:10px;color:rgba(255,255,255,.05);padding:8px;border-top:1px solid rgba(255,255,255,.02)}
+.wall-fullscreen-link {
+  display: inline-block;
+  margin-left: 12px;
+  color: rgba(255, 215, 0, 0.4);
+  text-decoration: none;
+  font-size: 11px;
+  transition: all 0.3s;
+  letter-spacing: 1px;
+}
+.wall-fullscreen-link:hover {
+  color: #ffd700;
+}
+
+/* ===== 数据库状态指示器 ===== */
+.db-status {
+  position: fixed;
+  top: 56px;
+  left: 16px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+  padding: 4px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  cursor: default;
+  user-select: none;
+  transition: all 0.3s;
+}
+.db-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  transition: all 0.3s;
+}
+.db-dot.mysql {
+  background: #4ecdc4;
+  box-shadow: 0 0 6px rgba(78, 205, 196, 0.3);
+}
+.db-dot.memory {
+  background: #f0a040;
+  box-shadow: 0 0 6px rgba(240, 160, 64, 0.3);
+}
+.db-dot.checking {
+  background: rgba(255, 255, 255, 0.15);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+.db-label {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.25);
+  white-space: nowrap;
+}
+
+@media(max-width:640px){
+  .scene-indicator{bottom:16px;padding:4px 8px;flex-wrap:nowrap;overflow-x:auto}
+  .indicator-item{padding:3px 6px}
+  .text{display:none}
+  .ending-title{font-size:22px}.ending-badge{font-size:56px}
+  .wall-panel{max-height:80vh;border-radius:20px}
+  .wall-btn{top:56px;right:12px}
+  .db-status{top:56px;left:10px;padding:3px 8px;}
+  .db-label{display:none}
+}
+</style>

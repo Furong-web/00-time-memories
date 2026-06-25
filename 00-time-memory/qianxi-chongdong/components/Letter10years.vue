@@ -1,0 +1,592 @@
+<template>
+  <div class="letter-container" @click.self="stage === 'letter' && (stage = 'letter')">
+    <!-- 弹幕背景 -->
+    <DanmakuWall
+      mode="background"
+      :messages="danmakuMessages"
+      @open-wall="wallOpen = true"
+    />
+
+    <!-- 弹幕留言墙弹窗 -->
+    <div v-if="wallOpen" class="wall-overlay" @click.self="wallOpen = false">
+      <div class="wall-panel">
+        <div class="wall-header">
+          <span>💬 回忆留言墙</span>
+          <button class="wall-close" @click="wallOpen = false">✕</button>
+        </div>
+        <div class="wall-tabs">
+          <button :class="{ active: wallTab === 'msg' }" @click="wallTab = 'msg'">📝 留言弹幕</button>
+          <button :class="{ active: wallTab === 'letter' }" @click="wallTab = 'letter'">📮 未来信</button>
+        </div>
+        <div class="wall-body">
+          <div v-if="wallTab === 'msg'" class="wall-list">
+            <div v-if="wallMessages.length === 0" class="wall-empty">还没有留言，去 QQ 空间留言板留言吧~</div>
+            <div v-for="(m, i) in wallMessages" :key="i" class="wall-item msg-item">
+              <span class="wall-avatar">{{ (m.user_name || '👤').slice(0, 1) }}</span>
+              <div class="wall-content">
+                <span class="wall-name">{{ m.user_name }}</span>
+                <span class="wall-text">{{ m.message }}</span>
+                <span class="wall-time">{{ formatWallTime(m.created_at) }}</span>
+              </div>
+            </div>
+          </div>
+          <div v-if="wallTab === 'letter'" class="wall-list">
+            <div v-if="wallLetters.length === 0" class="wall-empty">还没有人写过信，去给十年后的自己写一封吧~</div>
+            <div v-for="(l, i) in wallLetters" :key="i" class="wall-item letter-item">
+              <span class="wall-avatar">📮</span>
+              <div class="wall-content">
+                <span class="wall-name">{{ l.user_name }} · 写给 {{ l.target_year }} 年后</span>
+                <span class="wall-text letter-text">{{ l.content }}</span>
+                <span class="wall-time">{{ formatWallTime(l.created_at) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wall-footer">{{ wallMessages.length }} 条留言 · {{ wallLetters.length }} 封信</div>
+      </div>
+    </div>
+
+    <div class="letter-box">
+      <!-- 旧信封装饰 -->
+      <div class="envelope-flap"></div>
+
+      <!-- 信件内容 -->
+      <div class="paper" :class="{ 'paper-replied': stage === 'replied' }">
+        <div class="paper-stain s1"></div>
+        <div class="paper-stain s2"></div>
+        <div class="paper-stain s3"></div>
+
+        <!-- 来自过去的信 -->
+        <div class="letter-section">
+          <div class="letter-stamp">📮</div>
+          <div class="letter-date">2016.06.23</div>
+          <p class="handwrite">
+            十年后的我：<br><br>
+            你还记得吗？那年夏天，我们坐在操场上，<br>
+            听着MP3，看着夕阳，聊着"以后要做什么"。<br><br>
+            十年过去了，你有没有成为你想成为的人？<br>
+            有没有去想去的地方？<br>
+            有没有好好吃饭、好好睡觉、好好爱自己？<br><br>
+            不管答案是什么，我都为你骄傲。<br>
+            因为那个在操场上做梦的小孩，<br>
+            从来都没有放弃过。<br><br>
+            —— 十年前的你
+          </p>
+        </div>
+
+        <!-- 分隔线 -->
+        <div class="divider" v-if="stage !== 'letter'">
+          <span class="divider-line"></span>
+          <span class="divider-icon">💌</span>
+          <span class="divider-line"></span>
+        </div>
+
+        <!-- 现在的回复 -->
+        <div class="reply-section" v-if="stage === 'reply'">
+          <div class="reply-date">{{ today }}</div>
+          <textarea 
+            class="reply-textarea" 
+            v-model="replyText" 
+            placeholder="写点什么给十年前的自己吧……"
+            rows="6"
+          ></textarea>
+          <button class="send-btn" @click="sendReply">✉️ 寄给过去的自己</button>
+        </div>
+
+        <!-- 已回复的对话 -->
+        <div class="replied-section" v-if="stage === 'replied'">
+          <p class="handwrite reply-handwrite">
+            {{ replyText || '……' }}
+            <br><br>
+            —— {{ today }} 的你
+          </p>
+          <div class="dialog-bubble">
+            <span class="dialog-icon">📬</span>
+            <span class="dialog-text">过去的你已收到回信 ✨</span>
+          </div>
+          <button class="finish-btn" @click="finishJourney">💫 完成旅程</button>
+        </div>
+
+        <!-- 底部回复按钮（未回复时显示） -->
+        <div class="letter-footer" v-if="stage === 'letter'">
+          <div class="footer-seal">💌 2026 · 已开启</div>
+          <div class="footer-actions">
+            <button class="reply-btn" @click="stage = 'reply'">✍️ 给过去的自己回信</button>
+            <button class="skip-btn" @click="skipReply">⏭️ 跳过</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 完成庆祝弹窗 -->
+    <div v-if="showCelebration" class="celebration-overlay">
+      <div class="celebration-content">
+        <div class="celebration-stars">
+          <span v-for="i in 20" :key="i" class="star" :style="{
+            left: Math.random() * 100 + '%',
+            top: Math.random() * 100 + '%',
+            animationDelay: Math.random() * 2 + 's',
+            fontSize: (10 + Math.random() * 20) + 'px'
+          }">✦</span>
+        </div>
+        <div class="celebration-badge">🎉</div>
+        <h2 class="celebration-title">回忆旅程已完成</h2>
+        <p class="celebration-desc">你已找回了所有属于 00 后的青春记忆</p>
+        <div class="celebration-timer">⏳ 青春存档完毕，奔赴下一山海</div>
+        <div class="celebration-actions">
+          <button class="celebration-btn close-btn" @click="closeCelebration">关闭</button>
+          <button class="celebration-btn review-btn" @click="reviewAgain">再次回顾</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import DanmakuWall from './DanmakuWall.vue'
+
+const emit = defineEmits(['complete', 'restart', 'unlock'])
+
+const stage = ref('letter')  // 'letter' | 'reply' | 'replied'
+const replyText = ref('')
+const showCelebration = ref(false)
+const today = new Date().toISOString().slice(0, 10).replace(/-/g, '.')
+
+// ===== 弹幕墙状态 =====
+const wallOpen = ref(false)
+const wallTab = ref('msg')
+const wallMessages = ref([])
+const wallLetters = ref([])
+const danmakuMessages = ref([])
+
+// ===== 加载留言和信件 =====
+const loadWallData = async () => {
+  try {
+    const [msgRes, letterRes] = await Promise.all([
+      $fetch('/api/messages'),
+      $fetch('/api/future-letters'),
+    ])
+    wallMessages.value = msgRes.data || []
+    wallLetters.value = letterRes.data || []
+    danmakuMessages.value = msgRes.data || []
+  } catch (e) {
+    console.warn('加载留言/信件失败:', e.message)
+  }
+}
+
+const formatWallTime = (t) => {
+  if (!t) return ''
+  const d = new Date(t)
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
+}
+
+const sendReply = () => {
+  if (replyText.value.trim()) {
+    stage.value = 'replied'
+    emit('unlock')
+    saveFutureLetter()
+  }
+}
+
+const saveFutureLetter = async () => {
+  try {
+    await $fetch('/api/future-letters', {
+      method: 'POST',
+      body: {
+        userName: '00后回忆者',
+        targetYear: 10,
+        content: replyText.value.trim()
+      }
+    })
+    // 刷新弹幕数据
+    loadWallData()
+  } catch (e) {
+    console.warn('⚠️ 信件保存失败:', e.message)
+  }
+}
+
+const finishJourney = () => {
+  showCelebration.value = true
+  setTimeout(() => emit('complete'), 2500)
+}
+
+const closeCelebration = () => {
+  showCelebration.value = false
+}
+
+const skipReply = () => {
+  stage.value = 'replied'
+  emit('unlock')
+  replyText.value = '……'
+}
+
+const reviewAgain = () => {
+  showCelebration.value = false
+  emit('restart')
+}
+
+onMounted(() => {
+  loadWallData()
+})
+</script>
+
+<style scoped>
+.letter-container {
+  width: 100vw; min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, #1a120e 0%, #0a0604 100%);
+  padding: 20px 20px 100px; font-family: 'PingFang SC','Microsoft YaHei',sans-serif;
+  overflow-y: auto;
+}
+
+.letter-box {
+  width: 100%; max-width: 520px;
+  position: relative;
+}
+
+/* ===== 旧纸张 ===== */
+.paper {
+  background: #f5edd6;
+  background-image:
+    /* 纹理 */
+    repeating-linear-gradient(0deg, transparent, transparent 24px, rgba(180,150,100,0.06) 24px, rgba(180,150,100,0.06) 25px),
+    radial-gradient(ellipse at 20% 30%, rgba(180,140,80,0.04) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 70%, rgba(160,120,60,0.03) 0%, transparent 40%);
+  border-radius: 4px;
+  padding: 40px 36px 32px;
+  position: relative;
+  box-shadow:
+    0 2px 4px rgba(0,0,0,0.02),
+    0 8px 24px rgba(0,0,0,0.04),
+    inset 0 0 60px rgba(160,120,60,0.02);
+  border: 1px solid rgba(180,150,100,0.08);
+  overflow: hidden;
+}
+
+/* 纸张污渍 */
+.paper-stain {
+  position: absolute; border-radius: 50%; pointer-events: none;
+}
+.s1 {
+  top: 15%; right: 10%;
+  width: 80px; height: 60px;
+  background: radial-gradient(ellipse, rgba(160,120,60,0.04) 0%, transparent 70%);
+}
+.s2 {
+  bottom: 30%; left: 5%;
+  width: 50px; height: 40px;
+  background: radial-gradient(ellipse, rgba(140,100,50,0.03) 0%, transparent 60%);
+}
+.s3 {
+  top: 60%; right: 20%;
+  width: 30px; height: 20px;
+  background: radial-gradient(ellipse, rgba(160,120,60,0.02) 0%, transparent 50%);
+}
+
+/* ===== 信件内容 ===== */
+.letter-section { position: relative; z-index: 1; }
+.letter-stamp {
+  position: absolute; top: -20px; right: -8px;
+  font-size: 32px; transform: rotate(15deg);
+  opacity: 0.7;
+}
+.letter-date {
+  font-size: 11px; color: rgba(100,80,50,0.3);
+  margin-bottom: 16px; font-style: italic;
+}
+
+/* 手写字体 */
+.handwrite {
+  font-family: 'KaiTi', 'STKaiti', '华文楷体', '楷体', cursive;
+  font-size: 16px;
+  line-height: 2.2;
+  color: #3a2a1a;
+  letter-spacing: 0.5px;
+  margin: 0;
+}
+
+/* ===== 分隔线 ===== */
+.divider {
+  display: flex; align-items: center; gap: 12px;
+  margin: 28px 0 24px; position: relative; z-index: 1;
+}
+.divider-line {
+  flex: 1; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(160,120,60,0.15), transparent);
+}
+.divider-icon { font-size: 16px; animation: float 2s ease-in-out infinite; }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+
+/* ===== 回复区 ===== */
+.reply-section {
+  position: relative; z-index: 1;
+  animation: fadeUp 0.5s ease;
+}
+.reply-date {
+  font-size: 11px; color: rgba(100,80,50,0.3);
+  margin-bottom: 12px; text-align: right;
+}
+.reply-textarea {
+  width: 100%; box-sizing: border-box;
+  background: rgba(255,248,240,0.3);
+  border: 1px solid rgba(160,120,60,0.08);
+  border-radius: 8px;
+  padding: 14px 16px;
+  font-family: 'KaiTi', 'STKaiti', '华文楷体', '楷体', cursive;
+  font-size: 15px; line-height: 1.8;
+  color: #3a2a1a;
+  outline: none; resize: none;
+  transition: border-color 0.3s;
+}
+.reply-textarea:focus {
+  border-color: rgba(160,120,60,0.15);
+  background: rgba(255,248,240,0.5);
+}
+.reply-textarea::placeholder {
+  color: rgba(100,80,50,0.2);
+  font-style: italic;
+}
+.send-btn {
+  display: block; margin: 16px auto 0;
+  background: rgba(160,120,60,0.08);
+  border: 1px solid rgba(160,120,60,0.12);
+  color: #5a3a1a;
+  padding: 10px 28px;
+  border-radius: 30px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: inherit;
+}
+.send-btn:hover {
+  background: rgba(160,120,60,0.12);
+  border-color: rgba(160,120,60,0.2);
+}
+
+/* ===== 已回复 ===== */
+.replied-section {
+  position: relative; z-index: 1;
+  animation: fadeUp 0.5s ease;
+}
+.reply-handwrite {
+  position: relative;
+  padding-left: 16px;
+  border-left: 2px solid rgba(160,120,60,0.08);
+  color: #5a4a3a;
+  font-size: 15px;
+}
+.dialog-bubble {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(160,120,60,0.04);
+  border: 1px solid rgba(160,120,60,0.06);
+  border-radius: 20px;
+  padding: 10px 20px;
+  margin: 20px 0;
+  justify-content: center;
+}
+.dialog-icon { font-size: 20px; }
+.dialog-text { font-size: 13px; color: #8a7a5a; }
+.finish-btn {
+  display: block; margin: 0 auto;
+  background: rgba(160,120,60,0.06);
+  border: 1px solid rgba(160,120,60,0.1);
+  color: #5a3a1a;
+  padding: 10px 32px;
+  border-radius: 30px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: inherit;
+}
+.finish-btn:hover {
+  background: rgba(160,120,60,0.1);
+  border-color: rgba(160,120,60,0.15);
+}
+
+/* ===== 底部 ===== */
+.letter-footer {
+  text-align: center; margin-top: 24px;
+  position: relative; z-index: 1;
+}
+.footer-actions {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.footer-seal {
+  font-size: 12px; color: rgba(100,80,50,0.25);
+  letter-spacing: 6px; margin-bottom: 16px;
+}
+.reply-btn {
+  background: rgba(160,120,60,0.06);
+  border: 1px solid rgba(160,120,60,0.1);
+  color: #5a3a1a;
+  padding: 10px 24px;
+  border-radius: 30px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: inherit;
+}
+.reply-btn:hover {
+  background: rgba(160,120,60,0.1);
+  border-color: rgba(160,120,60,0.15);
+}
+.skip-btn {
+  background: transparent;
+  border: none;
+  color: rgba(100,80,50,0.2);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all .3s;
+  font-family: inherit;
+  letter-spacing: 1px;
+  padding: 4px 12px;
+}
+.skip-btn:hover {
+  color: rgba(100,80,50,0.4);
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 480px) {
+  .paper { padding: 28px 20px 24px; }
+  .handwrite { font-size: 14px; }
+}
+
+/* ===== 庆祝弹窗 ===== */
+.celebration-overlay {
+  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+  background: rgba(10,6,4,0.85);
+  backdrop-filter: blur(20px);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000; animation: fadeIn .5s ease;
+}
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+.celebration-content {
+  text-align: center; position: relative;
+  animation: scaleIn .6s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes scaleIn { from{transform:scale(0.8);opacity:0} to{transform:scale(1);opacity:1} }
+.celebration-stars {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none;
+}
+.star {
+  position: absolute; color: #ffd700;
+  animation: twinkle 2s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,100% { opacity: 0.1; transform: scale(0.5); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+.celebration-badge { font-size: 80px; margin-bottom: 16px; animation: bounce 1s cubic-bezier(.34,1.56,.64,1) infinite; }
+@keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-16px)} }
+.celebration-title {
+  font-size: 26px; font-weight: 900; color: #ffd700;
+  text-shadow: 0 0 40px rgba(255,215,0,0.15);
+  margin: 0 0 10px; letter-spacing: 3px;
+}
+.celebration-desc { font-size: 16px; color: rgba(255,255,255,0.3); margin: 0 0 20px; }
+.celebration-timer { font-size: 14px; color: rgba(255,215,0,0.85); letter-spacing: 2px; }
+.celebration-actions {
+  display: flex; gap: 16px; justify-content: center;
+  margin-top: 24px; animation: fadeUp .6s ease .3s both;
+}
+.celebration-btn {
+  padding: 10px 32px; border-radius: 30px;
+  font-size: 14px; cursor: pointer; transition: all .3s;
+  font-family: inherit; letter-spacing: 1px;
+  border: 1px solid;
+}
+.close-btn {
+  background: rgba(255,255,255,0.03);
+  border-color: rgba(255,255,255,0.06);
+  color: rgba(255,255,255,0.4);
+}
+.close-btn:hover {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.6);
+}
+.review-btn {
+  background: linear-gradient(135deg, rgba(255,215,0,0.08), rgba(255,215,0,0.02));
+  border-color: rgba(255,215,0,0.12);
+  color: #ffd700;
+}
+.review-btn:hover {
+  background: rgba(255,215,0,0.12);
+  border-color: rgba(255,215,0,0.2);
+  box-shadow: 0 4px 30px rgba(255,215,0,0.06);
+}
+
+/* ===== 留言墙弹窗 ===== */
+.wall-overlay {
+  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+  background: rgba(0,0,0,0.75); backdrop-filter: blur(12px);
+  z-index: 2000; display: flex; align-items: center; justify-content: center;
+  animation: fadeIn .3s ease;
+}
+.wall-panel {
+  width: 90%; max-width: 420px; max-height: 72vh;
+  background: linear-gradient(145deg, #2a1f16, #1a100a);
+  border-radius: 24px; border: 1px solid rgba(255,255,255,0.06);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.wall-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.04);
+  color: #ffd700; font-size: 16px; font-weight: 700; letter-spacing: 2px;
+}
+.wall-close {
+  background: none; border: none; color: rgba(255,255,255,0.3);
+  font-size: 20px; cursor: pointer; padding: 4px 8px;
+}
+.wall-tabs {
+  display: flex; gap: 4px; padding: 8px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+.wall-tabs button {
+  flex: 1; background: none; border: 1px solid rgba(255,255,255,0.04);
+  color: rgba(255,255,255,0.2); padding: 8px; border-radius: 12px;
+  font-size: 13px; cursor: pointer; transition: all .3s; font-family: inherit;
+}
+.wall-tabs button.active {
+  color: #ffd700; border-color: rgba(255,215,0,0.15);
+  background: rgba(255,215,0,0.04);
+}
+.wall-body {
+  flex: 1; overflow-y: auto; padding: 8px 16px 16px;
+}
+.wall-body::-webkit-scrollbar { width: 3px; }
+.wall-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); border-radius: 4px; }
+.wall-list { display: flex; flex-direction: column; gap: 8px; }
+.wall-empty {
+  text-align: center; color: rgba(255,255,255,0.1);
+  font-size: 13px; padding: 30px 0;
+}
+.wall-item {
+  display: flex; gap: 10px; background: rgba(255,255,255,0.02);
+  border-radius: 12px; padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,0.02);
+}
+.wall-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(255,255,255,0.04); display: flex;
+  align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;
+}
+.wall-content { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.wall-name { font-size: 11px; color: rgba(255,255,255,0.15); }
+.wall-text {
+  font-size: 13px; color: rgba(255,255,255,0.35);
+  line-height: 1.5; word-break: break-all;
+}
+.wall-text.letter-text { font-style: italic; color: rgba(255,215,0,0.25); }
+.wall-time { font-size: 10px; color: rgba(255,255,255,0.06); }
+.wall-footer {
+  text-align: center; font-size: 10px; color: rgba(255,255,255,0.05);
+  padding: 8px; border-top: 1px solid rgba(255,255,255,0.02);
+}
+</style>

@@ -1,0 +1,66 @@
+-- ============================================================
+-- 千禧冲动 (qianxi_chongdong) 数据库设计
+-- 00后青春回忆互动网站
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS qianxi_chongdong
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_unicode_ci;
+
+USE qianxi_chongdong;
+
+-- ============================================================
+-- 1. 时光留言表（弹幕数据）
+-- ============================================================
+CREATE TABLE IF NOT EXISTS time_messages (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_name   VARCHAR(50)  NOT NULL DEFAULT '匿名同学',
+  message     TEXT         NOT NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  
+  INDEX idx_created_at (created_at DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='留言弹幕 - QQ空间场景收集的所有留言';
+
+-- ============================================================
+-- 2. 未来信件表
+-- ============================================================
+CREATE TABLE IF NOT EXISTS future_letters (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_name   VARCHAR(50)  NOT NULL DEFAULT '匿名同学',
+  target_year INT          NOT NULL COMMENT '目标年数：10 或 20',
+  content     TEXT         NOT NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  
+  INDEX idx_created_at (created_at DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='未来信 - 给十年后的自己';
+
+-- ============================================================
+-- 3. 用户进度表
+-- ============================================================
+CREATE TABLE IF NOT EXISTS user_progress (
+  user_id        VARCHAR(100) NOT NULL PRIMARY KEY,
+  current_level  INT          NOT NULL DEFAULT 1,
+  unlocked_items JSON         NULL     DEFAULT NULL,
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  
+  INDEX idx_updated_at (updated_at DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='用户进度 - 场景解锁记录';
+
+-- ============================================================
+-- 4. 全局统计表
+-- ============================================================
+CREATE TABLE IF NOT EXISTS stats (
+  id              INT PRIMARY KEY DEFAULT 1,
+  total_users     INT NOT NULL DEFAULT 0,
+  total_messages  INT NOT NULL DEFAULT 0,
+  total_letters   INT NOT NULL DEFAULT 0,
+  updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='全站统计';
+
+-- 初始化统计记录
+INSERT IGNORE INTO stats (id, total_users, total_messages, total_letters) VALUES (1, 0, 0, 0);

@@ -1,0 +1,19 @@
+{
+  "name": "qianxi-chongdong",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "mysql2": "^3.22.5",
+    "nuxt": "^3.21.8",
+    "vue": "^3.5.38",
+    "vue-router": "^5.1.0"
+  }
+}
