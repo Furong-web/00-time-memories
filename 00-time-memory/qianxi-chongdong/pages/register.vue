@@ -13,6 +13,8 @@
         💡 用你记忆中最深刻的那个同学的名字吧 🏫
       </div>
 
+      <!-- 成功提示 -->
+      <div v-if="message" class="auth-success">{{ message }}</div>
       <!-- 错误提示 -->
       <div v-if="errorMsg" class="auth-error">{{ errorMsg }}</div>
 
@@ -104,6 +106,7 @@ const form = reactive({
 })
 const submitting = ref(false)
 const errorMsg = ref('')
+const message = ref('')
 
 watch(error, (v) => { errorMsg.value = v })
 
@@ -125,7 +128,8 @@ const handleRegister = async () => {
     form.nickname.trim() || form.username.trim()
   )
   submitting.value = false
-  if (ok) router.replace('/')
+  if (ok) router.replace('/login')
+  message.value = '注册成功，现在去登录吧 ✨'
 }
 
 // 浮动文字装饰
@@ -220,6 +224,18 @@ const floatTexts = [
   letter-spacing: 1px;
 }
 
+.auth-success {
+  background: rgba(78,205,196,0.08);
+  border: 1px solid rgba(78,205,196,0.12);
+  color: #4ecdc4;
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
 .auth-error {
   background: rgba(255,80,80,0.08);
   border: 1px solid rgba(255,80,80,0.12);

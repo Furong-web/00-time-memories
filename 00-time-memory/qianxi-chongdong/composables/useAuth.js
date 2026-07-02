@@ -80,7 +80,7 @@ async function login(username, password) {
   }
 }
 
-// ===== 注册 =====
+// ===== 注册（仅注册，不自动登录，跳转到登录页） =====
 async function register(username, password, nickname) {
   error.value = ''
   try {
@@ -89,8 +89,6 @@ async function register(username, password, nickname) {
       body: { username, password, nickname },
     })
     if (res.success) {
-      setToken(res.data.token)
-      user.value = res.data.user
       return true
     }
     error.value = res.error || '注册失败'

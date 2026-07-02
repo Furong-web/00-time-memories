@@ -75,10 +75,11 @@
           class="side-flip-btn"
           :class="{ 'side-b': !isSideA }"
           @click="flipSide"
-          title="翻面"
+          title="翻面 (F)"
         >
           <span class="side-label">{{ isSideA ? 'SIDE A' : 'SIDE B' }}</span>
           <span class="side-arrow">↔</span>
+          <span class="key-hint">F</span>
         </button>
         <div class="brand-model">HS-TX310</div>
       </div>
@@ -1103,6 +1104,22 @@ onUnmounted(() => {
 }
 .side-flip-btn:active .side-arrow {
   transform: rotate(180deg);
+}
+.key-hint {
+  font-size: 8px;
+  font-weight: 700;
+  color: rgba(255,215,0,0.12);
+  background: rgba(255,215,0,0.04);
+  border: 1px solid rgba(255,215,0,0.06);
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 14px;
+  margin-left: 2px;
+  letter-spacing: 0;
+}
+.side-flip-btn:hover .key-hint {
+  color: rgba(255,215,0,0.3);
+  border-color: rgba(255,215,0,0.1);
 }
 
 /* ===== 机械按键栏 ===== */

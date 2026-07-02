@@ -315,7 +315,26 @@ onUnmounted(() => {
 .scene-enter-from{opacity:0;transform:scale(.92) translateY(30px)}
 .scene-leave-to{opacity:0;transform:scale(1.05) translateY(-20px)}
 
-.scene-indicator{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:rgba(0,0,0,.55);backdrop-filter:blur(16px);padding:8px 16px;border-radius:40px;border:1px solid rgba(255,255,255,.06);z-index:999;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+.scene-manager {
+  min-height: 100vh;
+  padding-bottom: 100px; /* 为底部导航栏留出空间 */
+}
+
+.scene-indicator{
+  position:fixed;
+  bottom:32px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  background:rgba(0,0,0,.55);
+  backdrop-filter:blur(16px);
+  padding:10px 20px;
+  border-radius:40px;
+  border:1px solid rgba(255,255,255,.06);
+  z-index:999;
+  box-shadow:0 8px 40px rgba(0,0,0,.5)
+}
 .indicator-item{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:30px;cursor:pointer;transition:all .3s;opacity:.35}
 .indicator-item.active{opacity:1;background:rgba(255,215,0,.08)}
 .indicator-item.done{opacity:.8}
@@ -492,7 +511,10 @@ onUnmounted(() => {
 }
 
 @media(max-width:640px){
-  .scene-indicator{bottom:16px;padding:4px 8px;flex-wrap:nowrap;overflow-x:auto}
+  .scene-manager {
+    padding-bottom: 90px;
+  }
+  .scene-indicator{bottom:24px;padding:6px 12px;flex-wrap:nowrap;overflow-x:auto}
   .indicator-item{padding:3px 6px}
   .text{display:none}
   .ending-title{font-size:22px}.ending-badge{font-size:56px}
