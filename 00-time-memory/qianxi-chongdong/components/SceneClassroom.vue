@@ -186,6 +186,7 @@
       <!-- ===== 听力完成弹窗 ===== -->
       <div v-if="tapeInserted && lessonDone" class="completion-popup">
         <div class="completion-card">
+          <button class="completion-close" @click="lessonDone = false">✕</button>
           <div class="completion-icon">✅</div>
           <div class="completion-title">听力测试完成</div>
           <div class="completion-detail">
@@ -1436,6 +1437,25 @@ onUnmounted(() => {
   padding: 24px 20px;
   text-align: center;
   margin-bottom: 12px;
+  position: relative;
+}
+.completion-close {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.2);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px 6px;
+  line-height: 1;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+.completion-close:hover {
+  color: rgba(255,215,0,0.5);
+  background: rgba(255,215,0,0.06);
 }
 .completion-icon {
   font-size: 48px;

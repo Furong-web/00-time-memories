@@ -82,7 +82,7 @@
     </div>
 
     <!-- ===== 弹幕墙 + 未来信 ===== -->
-    <div class="wall-btn" @click="toggleWall">
+    <div class="wall-btn" :class="{ 'wall-btn-disabled': wallOpen }" @click="!wallOpen && toggleWall()">
       <span>💬</span>
     </div>
 
@@ -433,6 +433,8 @@ onUnmounted(() => {
 /* ===== 弹幕墙按钮 ===== */
 .wall-btn{position:fixed;top:56px;right:16px;z-index:1000;width:34px;height:34px;background:rgba(0,0,0,.5);backdrop-filter:blur(12px);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid rgba(255,255,255,.06);font-size:16px;transition:all .3s}
 .wall-btn:hover{background:rgba(0,0,0,.7);transform:scale(1.08)}
+.wall-btn-disabled{opacity:0.3;cursor:not-allowed;pointer-events:none;transform:scale(0.9)}
+.wall-btn-disabled:hover{transform:scale(0.9);background:rgba(0,0,0,.5)}
 /* 弹幕墙面板 */
 .wall-overlay{position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);z-index:2000;display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
 .wall-panel{width:90%;max-width:400px;max-height:70vh;background:linear-gradient(145deg,#2a1f16,#1a100a);border-radius:24px;border:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;overflow:hidden}

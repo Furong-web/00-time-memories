@@ -165,6 +165,10 @@ export function useAudioPlayer() {
   const playMusic = () => {
     try {
       if (!audio || !audio.src) loadSong(currentSongIndex.value)
+      // 如果音频已结束，重置到开头重新播放
+      if (audio.ended || (audio.duration > 0 && audio.currentTime >= audio.duration - 0.1)) {
+        audio.currentTime = 0
+      }
       audio.play()
       isPlaying.value = true
     } catch (e) { console.warn('播放失败:', e) }
