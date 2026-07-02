@@ -623,11 +623,22 @@ const setInserted = () => {
   ejected.value = false
 }
 
+// ===== 完全重置 3D 状态到初始值（由 SceneClassroom 重置按钮调用） =====
+const reset3D = () => {
+  targetY = EJECT_Y
+  springY = EJECT_Y
+  springVel = 0
+  reelBoostSpeed = 0
+  ejected.value = false
+  animating.value = false
+}
+
 // ===== 方法暴露（供父组件调用） =====
 defineExpose({
   triggerEject,
   setInserted,
   spinBurst,
+  reset3D,
   get ejected() { return ejected.value },
 })
 </script>

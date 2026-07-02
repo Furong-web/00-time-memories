@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'qianxi-dev-secret'
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin'
+const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
@@ -12,9 +14,32 @@ export default defineEventHandler(async (event) => {
     return { success: false, error: '用户名和密码不能为空' }
   }
 
+  // ===== 管理员直接登录（无需数据库注册） =====
+  if (username === ADMIN_USERNAME) {
+    const adminPasswordHash = ADMIN_PASSWORD_HASH
+      ? ADMIN_PASSWORD_HASH
+      : bcrypt.hashSync('1234', bcrypt.genSaltSync(10))
+
+    const match = bcrypt.compareSync(password, adminPasswordHash)
+    if (!match) {
+      return { success: false, error: '管理员密码错误' }
+    }
+
+    const token = jwt.sign(
+      { username: ADMIN_USERNAME, nickname: '管理员', gender: null, isAdmin: true },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    )
+
+    return {
+      success: true,
+      data: { token, user: { username: ADMIN_USERNAME, nickname: '管理员', gender: null, isAdmin: true } },
+    }
+  }
+
+  // ===== 普通用户：查数据库 =====
   const db = await useDatabase()
 
-  // ===== 查找用户 =====
   const [rows] = await db.query(
     'SELECT * FROM users WHERE username = ?',
     [username]
@@ -33,16 +58,17 @@ export default defineEventHandler(async (event) => {
 
   const displayName = user.nickname || user.username
   const isAdmin = !!(user.is_admin === 1 || user.is_admin === true)
+  const userGender = user.gender || null
 
   // ===== 签发 JWT =====
   const token = jwt.sign(
-    { username: user.username, nickname: displayName, isAdmin },
+    { username: user.username, nickname: displayName, gender: userGender, isAdmin },
     JWT_SECRET,
     { expiresIn: '7d' }
   )
 
   return {
     success: true,
-    data: { token, user: { username: user.username, nickname: displayName, isAdmin } },
+    data: { token, user: { username: user.username, nickname: displayName, gender: userGender, isAdmin } },
   }
 })

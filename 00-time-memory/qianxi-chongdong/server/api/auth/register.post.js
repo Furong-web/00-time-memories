@@ -7,7 +7,7 @@ const ADMIN_USERNAME = process.env.ADMIN_USERNAME || ''
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
-  const { username, password, nickname } = body
+  const { username, password, nickname, gender } = body
 
   // ===== 校验 =====
   if (!username || !password) {
@@ -38,22 +38,25 @@ export default defineEventHandler(async (event) => {
   // ===== 判断是否为管理员（通过 .env 配置） =====
   const isAdmin = username === ADMIN_USERNAME
 
+  // ===== 校验性别 =====
+  const validGender = gender === 'male' || gender === 'female' ? gender : null
+
   // ===== 创建用户 =====
   const displayName = nickname || username
   await db.query(
-    'INSERT INTO users (username, password, nickname, is_admin) VALUES (?, ?, ?, ?)',
-    [username, hashedPassword, displayName, isAdmin ? 1 : 0]
+    'INSERT INTO users (username, password, nickname, gender, is_admin) VALUES (?, ?, ?, ?, ?)',
+    [username, hashedPassword, displayName, validGender, isAdmin ? 1 : 0]
   )
 
   // ===== 签发 JWT =====
   const token = jwt.sign(
-    { username, nickname: displayName, isAdmin },
+    { username, nickname: displayName, gender: validGender, isAdmin },
     JWT_SECRET,
     { expiresIn: '7d' }
   )
 
   return {
     success: true,
-    data: { token, user: { username, nickname: displayName, isAdmin } },
+    data: { token, user: { username, nickname: displayName, gender: validGender, isAdmin } },
   }
 })

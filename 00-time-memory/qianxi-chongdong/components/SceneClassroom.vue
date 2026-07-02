@@ -338,7 +338,7 @@ const showDetail = ref(false)
 const cassette3dRef = ref(null)
 
 const TARGET_ANGLE = 180
-const ANGLE_TOLERANCE = 6
+const ANGLE_TOLERANCE = 5
 
 // 监听旋转角度变化 → 自动检测解锁
 watch(rotationAngle, () => {
@@ -533,6 +533,8 @@ const resetPuzzle = () => {
   seekBarValue.value = 0
   sessionSeconds.value = 0
   completedCount.value = 0
+  // 同步重置 3D 磁带模型到初始状态
+  cassette3dRef.value?.reset3D()
 }
 
 // ============================================================

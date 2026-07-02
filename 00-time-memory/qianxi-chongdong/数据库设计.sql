@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   username    VARCHAR(50)  NOT NULL UNIQUE COMMENT '用户名（用于登录）',
   password    VARCHAR(255) NOT NULL COMMENT 'bcrypt 哈希密码',
   nickname    VARCHAR(50)  DEFAULT NULL COMMENT '显示昵称（同学名）',
+  gender      VARCHAR(10)  DEFAULT NULL COMMENT '性别：male / female',
   is_admin    TINYINT(1)   DEFAULT 0 COMMENT '是否为管理员（1=是，0=否）',
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
 

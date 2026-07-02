@@ -64,6 +64,20 @@
             required
           />
         </div>
+        <!-- 性别选择 -->
+        <div class="gender-select-group">
+          <span class="input-icon">♂♀</span>
+          <div class="gender-options">
+            <label class="gender-option" :class="{ active: form.gender === 'male' }">
+              <input type="radio" value="male" v-model="form.gender" />
+              <span class="gender-label">👦 男生</span>
+            </label>
+            <label class="gender-option" :class="{ active: form.gender === 'female' }">
+              <input type="radio" value="female" v-model="form.gender" />
+              <span class="gender-label">👧 女生</span>
+            </label>
+          </div>
+        </div>
         <button type="submit" class="auth-btn" :disabled="submitting">
           <span v-if="submitting">⏳</span>
           <span v-else>✨</span>
@@ -103,6 +117,7 @@ const form = reactive({
   nickname: '',
   password: '',
   confirmPassword: '',
+  gender: '',
 })
 const submitting = ref(false)
 const errorMsg = ref('')
@@ -125,7 +140,8 @@ const handleRegister = async () => {
   const ok = await register(
     form.username.trim(),
     form.password,
-    form.nickname.trim() || form.username.trim()
+    form.nickname.trim() || form.username.trim(),
+    form.gender || null
   )
   submitting.value = false
   if (ok) router.replace('/login')
@@ -288,6 +304,53 @@ const floatTexts = [
 .auth-input::placeholder {
   color: rgba(255,255,255,0.06);
   letter-spacing: 1px;
+}
+
+/* ===== 性别选择 ===== */
+.gender-select-group {
+  display: flex;
+  align-items: center;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.04);
+  border-radius: 14px;
+  padding: 4px 14px;
+  transition: all 0.3s;
+}
+.gender-select-group:focus-within {
+  border-color: rgba(255,215,0,0.1);
+  background: rgba(255,255,255,0.03);
+}
+.gender-options {
+  display: flex;
+  gap: 10px;
+  flex: 1;
+  padding: 6px 0;
+}
+.gender-option {
+  flex: 1;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255,255,255,0.04);
+  background: transparent;
+  transition: all 0.3s;
+}
+.gender-option input[type="radio"] {
+  display: none;
+}
+.gender-label {
+  font-size: 13px;
+  color: rgba(255,255,255,0.15);
+  letter-spacing: 1px;
+  transition: all 0.3s;
+}
+.gender-option.active {
+  border-color: rgba(255,215,0,0.15);
+  background: rgba(255,215,0,0.05);
+}
+.gender-option.active .gender-label {
+  color: #ffd700;
 }
 
 .auth-btn {

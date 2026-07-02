@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
         user: {
           username: decoded.username,
           nickname: decoded.nickname || decoded.username,
+          gender: decoded.gender || null,
           isAdmin: !!decoded.isAdmin,
         },
       },

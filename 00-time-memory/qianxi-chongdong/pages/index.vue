@@ -69,10 +69,10 @@
       </div>
     </div>
 
-    <!-- 测试/正式模式切换（仅管理员可见） -->
-    <div v-if="isAdmin" class="mode-toggle" @click="testMode = !testMode" :title="testMode ? '点击切换为正式模式' : '点击切换为测试模式'">
-      <span class="mode-icon">{{ testMode ? '🧪' : '🎮' }}</span>
-      <span class="mode-label">{{ testMode ? '测试' : '正式' }}</span>
+    <!-- 管理员标识（仅管理员可见） -->
+    <div v-if="isAdmin" class="mode-toggle admin-mode">
+      <span class="mode-icon">⚙️</span>
+      <span class="mode-label">管理</span>
     </div>
 
     <!-- 数据库状态指示器 -->
@@ -147,11 +147,6 @@ const dbStatusText = computed(() => {
   return '正在检测数据库...'
 })
 
-// 非管理员强制正式模式
-import { watch } from 'vue'
-watch(isAdmin, (v) => {
-  if (!v) testMode.value = false
-})
 
 const checkDbHealth = async () => {
   try {
@@ -203,7 +198,9 @@ const labels = [
 const TOTAL = 6
 const currentScene = ref(0)
 const completed = ref(Array(TOTAL).fill(false))
-const testMode = ref(true)  // true=测试模式（任意跳转） false=正式模式（顺序解锁）
+
+// testMode 跟随管理员身份：管理员可自由跳转，其他人强制顺序解锁
+const testMode = computed(() => isAdmin.value)
 
 // ===== 用户标识（来自登录认证） =====
 const userId = computed(() => {
@@ -281,7 +278,7 @@ const canGo = (i) => {
 
 const goToScene = (i) => { currentScene.value = i }
 const allDone = computed(() => completed.value.every(Boolean))
-const restart = () => { currentScene.value = 0; completed.value = Array(TOTAL).fill(false); testMode.value = true }
+const restart = () => { currentScene.value = 0; completed.value = Array(TOTAL).fill(false) }
 
 // ===== 退出登录 =====
 const handleLogout = () => {
@@ -427,6 +424,8 @@ onUnmounted(() => {
   transition:all .3s;user-select:none
 }
 .mode-toggle:hover{background:rgba(0,0,0,.7)}
+.mode-toggle.admin-mode{cursor:default;border-color:rgba(255,215,0,.1)}
+.mode-toggle.admin-mode .mode-label{color:rgba(255,215,0,0.4)}
 .mode-icon{font-size:14px}
 .mode-label{font-size:11px;color:rgba(255,255,255,.5);white-space:nowrap}
 

@@ -81,12 +81,12 @@ async function login(username, password) {
 }
 
 // ===== 注册（仅注册，不自动登录，跳转到登录页） =====
-async function register(username, password, nickname) {
+async function register(username, password, nickname, gender) {
   error.value = ''
   try {
     const res = await $fetch('/api/auth/register', {
       method: 'POST',
-      body: { username, password, nickname },
+      body: { username, password, nickname, gender },
     })
     if (res.success) {
       return true

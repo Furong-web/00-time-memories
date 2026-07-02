@@ -117,6 +117,36 @@
             <div v-if="showDetailPhone" class="treasure-detail">
               <p>📸 那时候的大头贴，一定要用非主流滤镜，加上"莪們 哋 圊昋"这种火星文水印。</p>
               <p class="treasure-memory">💭 你和你最好的朋友，在商场角落的大头贴机里，拍了整整两版。</p>
+
+              <!-- ===== 大头贴合照轮播 ===== -->
+              <div class="photo-carousel">
+                <div class="carousel-frame">
+                  <div class="photo-slide" :style="{ transform: `translateX(-${photoCurrentIndex * 100}%)` }">
+                    <div v-for="(photo, idx) in photoDescriptions" :key="idx" class="photo-item" :class="'photo-' + photo.style">
+                      <div class="photo-inner">
+                        <div class="photo-polaroid">
+                          <div class="photo-image">
+                            <span class="photo-emoji">{{ photo.style.includes('boy-boy') ? '👦👦' : photo.style.includes('girl-girl') ? '👧👧' : '👫' }}</span>
+                            <span class="photo-watermark">莪們 哋 圊昋</span>
+                          </div>
+                          <p class="photo-caption">{{ photo.label }}</p>
+                        </div>
+                      </div>
+                      <p class="photo-desc">{{ photo.desc }}</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="carousel-dots">
+                  <span
+                    v-for="(_, idx) in photoDescriptions"
+                    :key="'dot-' + idx"
+                    class="carousel-dot"
+                    :class="{ active: photoCurrentIndex === idx }"
+                    @click="goToPhoto(idx)"
+                  ></span>
+                </div>
+                <div class="carousel-hint">📷 共 {{ photoDescriptions.length }} 张 · 自动轮播中</div>
+              </div>
             </div>
           </div>
         </div>
@@ -150,13 +180,62 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, computed } from 'vue'
 import { useAudioPlayer } from '~/composables/useAudioPlayer'
+import { useAuth } from '~/composables/useAuth'
 
 const emit = defineEmits(['complete', 'unlock'])
 
 // ===== 全局播放器 =====
 const { isPlaying, volume, playSongByIndex, playMusic, pauseMusic, togglePlay, updateVolume } = useAudioPlayer()
+
+// ===== 用户性别（用于大头贴合照展示） =====
+const { user } = useAuth()
+const userGender = computed(() => user.value?.gender || null)
+
+// ===== 大头贴轮播图 =====
+const photoCurrentIndex = ref(0)
+let photoTimer = null
+
+// 根据性别生成合照描述
+const photoDescriptions = computed(() => {
+  const g = userGender.value
+  if (g === 'male') {
+    return [
+      { style: 'boy-boy', label: '兄弟合照 · 2008', desc: '那年夏天，我们穿着校服在操场边的合照' },
+      { style: 'boy-boy-2', label: '篮球场上的我们', desc: '放学后偷偷去打球，被老师抓个正着' },
+      { style: 'mixed', label: '和她的合影', desc: '毕业前最后一次集体照，笑得最傻的那个' },
+    ]
+  } else if (g === 'female') {
+    return [
+      { style: 'girl-girl', label: '闺蜜合照 · 2008', desc: '那时候的我们，总觉得自己是最美的' },
+      { style: 'girl-girl-2', label: '奶茶店的午后', desc: '一杯奶茶两个人喝，说好的一起瘦' },
+      { style: 'mixed', label: '和他的合影', desc: '那天阳光很好，他刚好站在我旁边' },
+    ]
+  }
+  // 未选择性别时显示混合
+  return [
+    { style: 'mixed', label: '我们的合照 · 2008', desc: '那年夏天，我们在大头贴机前的傻笑' },
+    { style: 'mixed-2', label: '教室最后一排', desc: '老师说不要动，我们却在做鬼脸' },
+  ]
+})
+
+const startPhotoAutoPlay = () => {
+  stopPhotoAutoPlay()
+  photoTimer = setInterval(() => {
+    photoCurrentIndex.value = (photoCurrentIndex.value + 1) % photoDescriptions.value.length
+  }, 3500)
+}
+
+const stopPhotoAutoPlay = () => {
+  if (photoTimer) { clearInterval(photoTimer); photoTimer = null }
+}
+
+const goToPhoto = (idx) => {
+  photoCurrentIndex.value = idx
+  stopPhotoAutoPlay()
+  startPhotoAutoPlay()
+}
 
 // ===== 状态 =====
 const password = ref('')
@@ -266,6 +345,12 @@ watch(isUnlocked, (val) => {
   if (val) setTimeout(() => emit('complete'), 1000)
 })
 
+// 大头贴详情展开/收起时控制轮播
+watch(showDetailPhone, (val) => {
+  if (val) startPhotoAutoPlay()
+  else stopPhotoAutoPlay()
+})
+
 // ================================================================
 // 加载 API 留言（合并到留言板）
 // ================================================================
@@ -296,6 +381,8 @@ const loadApiMessages = async () => {
 
 onMounted(() => {
   loadApiMessages()
+  // 如果大头贴详情已展开，启动轮播
+  if (showDetailPhone.value) startPhotoAutoPlay()
 })
 
 // ================================================================
@@ -307,6 +394,8 @@ const resetPhonePuzzle = () => {
   errorMessage.value = ''
   specialRevealed.value = false
   showDetailPhone.value = false
+  photoCurrentIndex.value = 0
+  stopPhotoAutoPlay()
   messages.value.forEach(m => { if (m.isSpecial) m.revealed = false })
 }
 </script>
@@ -644,6 +733,134 @@ const resetPhonePuzzle = () => {
 .treasure-detail .treasure-memory {
   color: rgba(255,255,255,0.2);
   font-size: 12px;
+}
+
+/* ===== 大头贴合照轮播 ===== */
+.photo-carousel {
+  margin-top: 14px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(0,0,0,0.25);
+  border: 1px solid rgba(255,215,0,0.06);
+}
+.carousel-frame {
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+}
+.photo-slide {
+  display: flex;
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+.photo-item {
+  min-width: 100%;
+  flex-shrink: 0;
+  padding: 16px 16px 12px;
+}
+.photo-inner {
+  display: flex;
+  justify-content: center;
+}
+.photo-polaroid {
+  background: linear-gradient(145deg, #f5efe6, #e8dfd1);
+  padding: 10px 10px 36px;
+  border-radius: 3px;
+  box-shadow:
+    0 2px 8px rgba(0,0,0,0.15),
+    0 8px 24px rgba(0,0,0,0.08);
+  transform: rotate(-2deg);
+  max-width: 200px;
+  transition: transform 0.3s;
+}
+.photo-polaroid:hover {
+  transform: rotate(0deg) scale(1.03);
+}
+.photo-image {
+  width: 180px;
+  height: 220px;
+  background: linear-gradient(135deg, #ffb6c1 0%, #dda0dd 30%, #87ceeb 70%, #98fb98 100%);
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+/* 不同性别组合的不同滤镜风格 */
+.photo-boy-boy .photo-image,
+.photo-boy-boy-2 .photo-image {
+  background: linear-gradient(135deg, #4a90d9 0%, #67b26f 50%, #4a90d9 100%);
+}
+.photo-girl-girl .photo-image,
+.photo-girl-girl-2 .photo-image {
+  background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 40%, #ffd1ff 100%);
+}
+.photo-mixed .photo-image,
+.photo-mixed-2 .photo-image {
+  background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 50%, #ffecd2 100%);
+}
+.photo-emoji {
+  font-size: 56px;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15));
+  animation: photoBounce 2s ease-in-out infinite;
+}
+@keyframes photoBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+.photo-watermark {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  font-size: 11px;
+  color: rgba(255,255,255,0.55);
+  letter-spacing: 3px;
+  font-family: 'KaiTi', 'STKaiti', serif;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  writing-mode: vertical-lr;
+}
+.photo-caption {
+  text-align: center;
+  font-size: 11px;
+  color: #666;
+  margin-top: 10px;
+  letter-spacing: 2px;
+  font-family: 'KaiTi', 'STKaiti', serif;
+}
+.photo-desc {
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255,215,0,0.35);
+  margin-top: 10px;
+  line-height: 1.5;
+  font-style: italic;
+}
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 0 6px;
+}
+.carousel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.1);
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.carousel-dot.active {
+  background: rgba(255,215,0,0.5);
+  transform: scale(1.25);
+}
+.carousel-hint {
+  text-align: center;
+  font-size: 10px;
+  color: rgba(255,255,255,0.06);
+  padding-bottom: 8px;
+  letter-spacing: 1px;
 }
 
 /* ===== 提示 ===== */
