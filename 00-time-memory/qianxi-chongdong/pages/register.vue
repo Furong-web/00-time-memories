@@ -45,24 +45,30 @@
           <input
             v-model="form.password"
             class="auth-input"
-            type="password"
+            :type="showPassword ? 'text' : 'password'"
             placeholder="设置密码（至少 4 位）"
             maxlength="32"
             autocomplete="new-password"
             required
           />
+          <span class="eye-toggle" @click="showPassword = !showPassword" :title="showPassword ? '隐藏密码' : '显示密码'">
+            {{ showPassword ? '🙈' : '👁️' }}
+          </span>
         </div>
         <div class="input-group">
           <span class="input-icon">🔒</span>
           <input
             v-model="form.confirmPassword"
             class="auth-input"
-            type="password"
+            :type="showConfirmPwd ? 'text' : 'password'"
             placeholder="再次输入密码"
             maxlength="32"
             autocomplete="new-password"
             required
           />
+          <span class="eye-toggle" @click="showConfirmPwd = !showConfirmPwd" :title="showConfirmPwd ? '隐藏密码' : '显示密码'">
+            {{ showConfirmPwd ? '🙈' : '👁️' }}
+          </span>
         </div>
         <!-- 性别选择 -->
         <div class="gender-select-group">
@@ -122,6 +128,8 @@ const form = reactive({
 const submitting = ref(false)
 const errorMsg = ref('')
 const message = ref('')
+const showPassword = ref(false)
+const showConfirmPwd = ref(false)
 
 watch(error, (v) => { errorMsg.value = v })
 
@@ -304,6 +312,22 @@ const floatTexts = [
 .auth-input::placeholder {
   color: rgba(255,255,255,0.06);
   letter-spacing: 1px;
+}
+
+/* 密码可见性切换 */
+.eye-toggle {
+  cursor: pointer;
+  font-size: 16px;
+  opacity: 0.2;
+  transition: all 0.3s;
+  flex-shrink: 0;
+  user-select: none;
+}
+.eye-toggle:hover {
+  opacity: 0.6;
+}
+.eye-toggle:active {
+  transform: scale(0.85);
 }
 
 /* ===== 性别选择 ===== */

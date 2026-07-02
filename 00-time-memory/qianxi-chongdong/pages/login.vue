@@ -29,12 +29,15 @@
           <input
             v-model="form.password"
             class="auth-input"
-            type="password"
+            :type="showPassword ? 'text' : 'password'"
             placeholder="输入密码"
             maxlength="32"
             autocomplete="current-password"
             required
           />
+          <span class="eye-toggle" @click="showPassword = !showPassword" :title="showPassword ? '隐藏密码' : '显示密码'">
+            {{ showPassword ? '🙈' : '👁️' }}
+          </span>
         </div>
         <button type="submit" class="auth-btn" :disabled="submitting">
           <span v-if="submitting">⏳</span>
@@ -75,6 +78,7 @@ const { login, error, isLoggedIn, initAuth, loading } = useAuth()
 const form = reactive({ username: '', password: '' })
 const submitting = ref(false)
 const errorMsg = ref('')
+const showPassword = ref(false)
 
 // 如果已登录则直接跳转
 onMounted(async () => {
@@ -226,6 +230,22 @@ const floatTexts = [
 .auth-input::placeholder {
   color: rgba(255,255,255,0.08);
   letter-spacing: 1px;
+}
+
+/* 密码可见性切换 */
+.eye-toggle {
+  cursor: pointer;
+  font-size: 16px;
+  opacity: 0.2;
+  transition: all 0.3s;
+  flex-shrink: 0;
+  user-select: none;
+}
+.eye-toggle:hover {
+  opacity: 0.6;
+}
+.eye-toggle:active {
+  transform: scale(0.85);
 }
 
 .auth-btn {
