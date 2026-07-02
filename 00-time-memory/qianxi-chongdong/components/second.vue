@@ -122,14 +122,12 @@
               <div class="photo-carousel">
                 <div class="carousel-frame">
                   <div class="photo-slide" :style="{ transform: `translateX(-${photoCurrentIndex * 100}%)` }">
-                    <div v-for="(photo, idx) in photoDescriptions" :key="idx" class="photo-item" :class="'photo-' + photo.style">
+                    <div v-for="(photo, idx) in photoDescriptions" :key="idx" class="photo-item">
                       <div class="photo-inner">
                         <div class="photo-polaroid">
                           <div class="photo-image">
-                            <span class="photo-emoji">{{ photo.style.includes('boy-boy') ? '👦👦' : photo.style.includes('girl-girl') ? '👧👧' : '👫' }}</span>
-                            <span class="photo-watermark">莪們 哋 圊昋</span>
+                            <img :src="photo.src" :alt="photo.label" class="photo-img" loading="lazy" />
                           </div>
-                          <p class="photo-caption">{{ photo.label }}</p>
                         </div>
                       </div>
                       <p class="photo-desc">{{ photo.desc }}</p>
@@ -197,26 +195,26 @@ const userGender = computed(() => user.value?.gender || null)
 const photoCurrentIndex = ref(0)
 let photoTimer = null
 
-// 根据性别生成合照描述
+// 根据性别生成合照描述（含图片路径）
 const photoDescriptions = computed(() => {
   const g = userGender.value
   if (g === 'male') {
     return [
-      { style: 'boy-boy', label: '兄弟合照 · 2008', desc: '那年夏天，我们穿着校服在操场边的合照' },
-      { style: 'boy-boy-2', label: '篮球场上的我们', desc: '放学后偷偷去打球，被老师抓个正着' },
-      { style: 'mixed', label: '和她的合影', desc: '毕业前最后一次集体照，笑得最傻的那个' },
+      { style: 'boy-boy', label: '兄弟合照 · 2008', desc: '那年夏天，我们穿着校服在操场边的合照', src: '/photos/韩式大头贴照片_长条形竖向4格排列的拍立得风格照片_两个中国_2026-07-02T03-05-29.png' },
+      { style: 'boy-boy-2', label: '篮球场上的我们', desc: '放学后偷偷去打球，被老师抓个正着', src: '/photos/韩式大头贴照片_长条形竖向4格排列的拍立得风格照片_两个中国_2026-07-02T03-05-45.png' },
+      { style: 'mixed', label: '和她的合影', desc: '毕业前最后一次集体照，笑得最傻的那个', src: '/photos/韩式大头贴照片_长条形竖向4格排列的拍立得风格照片_一个中国_2026-07-02T03-05-43.png' },
     ]
   } else if (g === 'female') {
     return [
-      { style: 'girl-girl', label: '闺蜜合照 · 2008', desc: '那时候的我们，总觉得自己是最美的' },
-      { style: 'girl-girl-2', label: '奶茶店的午后', desc: '一杯奶茶两个人喝，说好的一起瘦' },
-      { style: 'mixed', label: '和他的合影', desc: '那天阳光很好，他刚好站在我旁边' },
+      { style: 'girl-girl', label: '闺蜜合照 · 2008', desc: '那时候的我们，总觉得自己是最美的', src: '/photos/韩式大头贴照片_长条形竖向4格排列的拍立得风格照片_两个中国_2026-07-02T03-05-37.png' },
+      { style: 'girl-girl-2', label: '奶茶店的午后', desc: '一杯奶茶两个人喝，说好的一起瘦', src: '/photos/韩式大头贴照片_长条形竖向4格排列的拍立得风格照片_两个中国_2026-07-02T03-05-39.png' },
+      { style: 'mixed', label: '和他的合影', desc: '那天阳光很好，他刚好站在我旁边', src: '/photos/韩式大头贴照片_长条形竖向4格排列的拍立得风格照片_一个中国_2026-07-02T03-05-43.png' },
     ]
   }
   // 未选择性别时显示混合
   return [
-    { style: 'mixed', label: '我们的合照 · 2008', desc: '那年夏天，我们在大头贴机前的傻笑' },
-    { style: 'mixed-2', label: '教室最后一排', desc: '老师说不要动，我们却在做鬼脸' },
+    { style: 'mixed', label: '我们的合照 · 2008', desc: '那年夏天，我们在大头贴机前的傻笑', src: '/photos/韩式大头贴照片_长条形竖向4格排列的拍立得风格照片_一个中国_2026-07-02T03-05-43.png' },
+    { style: 'mixed-2', label: '教室最后一排', desc: '老师说不要动，我们却在做鬼脸', src: '/photos/韩式大头贴照片_长条形竖向4格排列的拍立得风格照片_一群中国_2026-07-02T03-05-46.png' },
   ]
 })
 
@@ -738,10 +736,10 @@ const resetPhonePuzzle = () => {
 /* ===== 大头贴合照轮播 ===== */
 .photo-carousel {
   margin-top: 14px;
-  border-radius: 14px;
+  border-radius: 16px;
   overflow: hidden;
-  background: rgba(0,0,0,0.25);
-  border: 1px solid rgba(255,215,0,0.06);
+  background: rgba(0,0,0,0.35);
+  border: 1px solid rgba(255,215,0,0.08);
 }
 .carousel-frame {
   width: 100%;
@@ -756,92 +754,64 @@ const resetPhonePuzzle = () => {
 .photo-item {
   min-width: 100%;
   flex-shrink: 0;
-  padding: 16px 16px 12px;
+  padding: 12px 10px 8px;
 }
 .photo-inner {
   display: flex;
   justify-content: center;
 }
 .photo-polaroid {
-  background: linear-gradient(145deg, #f5efe6, #e8dfd1);
-  padding: 10px 10px 36px;
-  border-radius: 3px;
+  background: #fff;
+  padding: 6px 6px 28px;
+  border-radius: 2px;
   box-shadow:
-    0 2px 8px rgba(0,0,0,0.15),
-    0 8px 24px rgba(0,0,0,0.08);
-  transform: rotate(-2deg);
+    0 2px 12px rgba(0,0,0,0.2),
+    0 8px 32px rgba(0,0,0,0.12);
+  transform: rotate(-1.5deg);
   max-width: 200px;
-  transition: transform 0.3s;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .photo-polaroid:hover {
-  transform: rotate(0deg) scale(1.03);
+  transform: rotate(0deg) scale(1.04);
+  box-shadow:
+    0 4px 20px rgba(255,215,0,0.15),
+    0 12px 40px rgba(0,0,0,0.18);
 }
 .photo-image {
-  width: 180px;
-  height: 220px;
-  background: linear-gradient(135deg, #ffb6c1 0%, #dda0dd 30%, #87ceeb 70%, #98fb98 100%);
-  border-radius: 2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  position: relative;
+  width: 188px;
+  height: auto;
+  aspect-ratio: 360/900;
+  border-radius: 1px;
   overflow: hidden;
+  background: #f0f0f0;
 }
-/* 不同性别组合的不同滤镜风格 */
-.photo-boy-boy .photo-image,
-.photo-boy-boy-2 .photo-image {
-  background: linear-gradient(135deg, #4a90d9 0%, #67b26f 50%, #4a90d9 100%);
+.photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  image-rendering: -webkit-optimize-contrast;
+  filter: contrast(1.03) saturate(1.05);
+  transition: transform 0.4s;
 }
-.photo-girl-girl .photo-image,
-.photo-girl-girl-2 .photo-image {
-  background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 40%, #ffd1ff 100%);
-}
-.photo-mixed .photo-image,
-.photo-mixed-2 .photo-image {
-  background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 50%, #ffecd2 100%);
-}
-.photo-emoji {
-  font-size: 56px;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15));
-  animation: photoBounce 2s ease-in-out infinite;
-}
-@keyframes photoBounce {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
-.photo-watermark {
-  position: absolute;
-  bottom: 8px;
-  right: 8px;
-  font-size: 11px;
-  color: rgba(255,255,255,0.55);
-  letter-spacing: 3px;
-  font-family: 'KaiTi', 'STKaiti', serif;
-  text-shadow: 0 1px 2px rgba(0,0,0,0.2);
-  writing-mode: vertical-lr;
-}
-.photo-caption {
-  text-align: center;
-  font-size: 11px;
-  color: #666;
-  margin-top: 10px;
-  letter-spacing: 2px;
-  font-family: 'KaiTi', 'STKaiti', serif;
+.photo-polaroid:hover .photo-img {
+  transform: scale(1.02);
 }
 .photo-desc {
   text-align: center;
-  font-size: 12px;
-  color: rgba(255,215,0,0.35);
+  font-size: 11px;
+  color: rgba(255,215,0,0.4);
   margin-top: 10px;
   line-height: 1.5;
   font-style: italic;
+  letter-spacing: 0.5px;
 }
 .carousel-dots {
   display: flex;
   justify-content: center;
   gap: 8px;
-  padding: 10px 0 6px;
+  padding: 8px 0 5px;
 }
 .carousel-dot {
   width: 7px;
@@ -852,13 +822,14 @@ const resetPhonePuzzle = () => {
   transition: all 0.3s;
 }
 .carousel-dot.active {
-  background: rgba(255,215,0,0.5);
+  background: rgba(255,215,0,0.55);
   transform: scale(1.25);
+  box-shadow: 0 0 6px rgba(255,215,0,0.2);
 }
 .carousel-hint {
   text-align: center;
   font-size: 10px;
-  color: rgba(255,255,255,0.06);
+  color: rgba(255,255,255,0.07);
   padding-bottom: 8px;
   letter-spacing: 1px;
 }
