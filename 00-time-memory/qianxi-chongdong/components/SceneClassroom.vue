@@ -784,8 +784,8 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   padding: 20px;
+  padding-bottom: 40px;
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  overflow: hidden;
 }
 .ambient-bg {
   position: absolute;
@@ -810,7 +810,7 @@ onUnmounted(() => {
   max-width: 420px;
   background: linear-gradient(160deg, #322820 0%, #1e1610 40%, #16100a 100%);
   border-radius: 18px;
-  padding: 20px 22px 26px;
+  padding: 20px 22px 30px;
   box-shadow:
     0 30px 80px rgba(0,0,0,0.85),
     0 0 0 3px rgba(80,60,40,0.15),
@@ -1539,45 +1539,48 @@ onUnmounted(() => {
 /* ===== 重置 ===== */
 .reset-btn {
   display: block;
-  margin: 16px auto 0;
+  margin: 20px auto 0;
   background: none;
-  border: 1px solid rgba(255,255,255,0.03);
-  color: rgba(255,255,255,0.08);
-  padding: 6px 20px;
+  border: 1px solid rgba(255,255,255,0.06);
+  color: rgba(255,215,0,0.2);
+  padding: 8px 28px;
   border-radius: 30px;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   transition: all 0.3s;
   letter-spacing: 2px;
 }
 .reset-btn:hover {
-  color: rgba(255,255,255,0.2);
-  border-color: rgba(255,255,255,0.06);
+  color: rgba(255,215,0,0.5);
+  border-color: rgba(255,215,0,0.12);
+  background: rgba(255,215,0,0.04);
 }
 
 /* ===== 底部工具栏按钮 ===== */
 .bottom-toolbar {
   display: flex;
   justify-content: center;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 16px;
+  margin-top: 16px;
+  padding-bottom: 4px;
 }
 .tool-btn {
-  background: rgba(255,215,0,0.04);
-  border: 1px solid rgba(255,215,0,0.06);
-  color: rgba(255,215,0,0.25);
-  padding: 5px 16px;
-  border-radius: 20px;
-  font-size: 11px;
+  background: rgba(255,215,0,0.06);
+  border: 1px solid rgba(255,215,0,0.1);
+  color: rgba(255,215,0,0.35);
+  padding: 8px 22px;
+  border-radius: 24px;
+  font-size: 13px;
   cursor: pointer;
   transition: all 0.3s;
   font-family: inherit;
-  letter-spacing: 1px;
+  letter-spacing: 2px;
 }
 .tool-btn:hover {
-  color: rgba(255,215,0,0.5);
-  border-color: rgba(255,215,0,0.12);
-  background: rgba(255,215,0,0.06);
+  color: #ffd700;
+  border-color: rgba(255,215,0,0.25);
+  background: rgba(255,215,0,0.1);
+  box-shadow: 0 0 20px rgba(255,215,0,0.08);
 }
 
 /* ===== 弹窗遮罩 ===== */
