@@ -160,19 +160,62 @@ const wallMessages = ref([])
 const wallLetters = ref([])
 const danmakuMessages = ref([])
 
+// ===== 00 后怀旧弹幕短语池（API 无数据时轮播） =====
+const FALLBACK_DANMAKU = [
+  '还记得那年夏天吗 🌻',
+  'MP3 里全是周杰伦 🎵',
+  '五毛钱一包的辣条 🌶️',
+  'QQ 空间踩一踩 ✨',
+  '非主流发型杀马特 💇',
+  '4399 小游戏玩一天 🎮',
+  '同学录写满了祝福 📝',
+  '校门口的小卖部 🏪',
+  '英语听力永远听不懂 📻',
+  '下课跑去操场疯跑 🏃',
+  '黑板上的倒计时 ⏰',
+  '偷偷传纸条被抓住 📄',
+  '跳皮筋踢毽子  🦶',
+  '超级女声投票 📺',
+  '大头贴贴满铅笔盒 📸',
+  '还珠格格看了八遍 📺',
+  '吃干脆面集卡片 🃏',
+  '翻花绳 东南西北 🙌',
+  '玻璃弹珠 拍画片 🎯',
+  '每天看动画城的日子 🐱',
+  '抄歌词本 贴贴纸 📒',
+  '好想再看一眼老照片 🖼️',
+  '那些年 我们一起追过的女孩 💕',
+  '考试前偷偷背书 📖',
+  '放学路上 夕阳无限好 🌅',
+]
+
 // ===== 加载留言和信件 =====
 const loadWallData = async () => {
+  let apiMessages = []
   try {
     const [msgRes, letterRes] = await Promise.all([
       $fetch('/api/messages'),
       $fetch('/api/future-letters'),
     ])
-    wallMessages.value = msgRes.data || []
+    apiMessages = msgRes.data || []
+    wallMessages.value = apiMessages
     wallLetters.value = letterRes.data || []
-    danmakuMessages.value = msgRes.data || []
   } catch (e) {
     console.warn('加载留言/信件失败:', e.message)
   }
+
+  // 混合 API 留言 + 随机怀旧短语（确保弹幕不重复且丰富）
+  const fallback = FALLBACK_DANMAKU
+    .sort(() => Math.random() - 0.5)   // 随机打乱
+    .slice(0, 12)                      // 取 12 条
+    .map(text => ({ message: text }))  // 转成 { message } 格式
+
+  // API 消息不够时用怀旧短语补，够就混入一些
+  const mixed = apiMessages.length >= 8
+    ? [...apiMessages.sort(() => Math.random() - 0.5), ...fallback.slice(0, 6)]
+    : [...apiMessages, ...fallback]
+
+  danmakuMessages.value = mixed.sort(() => Math.random() - 0.5)
 }
 
 const formatWallTime = (t) => {

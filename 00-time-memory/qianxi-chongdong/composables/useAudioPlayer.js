@@ -95,6 +95,11 @@ const currentLyrics = computed(() => {
 let audio = null
 let duckTimer = null
 
+// ===== 可视化分析器（跨组件复用） =====
+let audioCtx = null
+let analyserNode = null
+let sourceNode = null
+
 // ===== 内部方法 =====
 function initAudio() {
   if (audio) return
@@ -167,6 +172,9 @@ export function useAudioPlayer() {
 
   const pauseMusic = () => {
     if (audio) { audio.pause(); isPlaying.value = false }
+    // 关键：清除 duckTimer，防止定时器在暂停后恢复播放
+    clearTimeout(duckTimer)
+    duckTimer = null
   }
 
   const togglePlay = () => {
@@ -260,6 +268,26 @@ export function useAudioPlayer() {
     currentLyricIdx.value = -1
   }
 
+  // ===== 可视化支持 =====
+  const getAudioElement = () => audio
+
+  const getAnalyser = () => {
+    if (analyserNode) return analyserNode
+    if (!audio) return null
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+      analyserNode = audioCtx.createAnalyser()
+      analyserNode.fftSize = 256
+      sourceNode = audioCtx.createMediaElementSource(audio)
+      sourceNode.connect(analyserNode)
+      analyserNode.connect(audioCtx.destination)
+    } catch (e) {
+      console.warn('Analyser init 失败:', e)
+      return null
+    }
+    return analyserNode
+  }
+
   return {
     playlist, currentSongIndex, currentSong,
     isPlaying, volume, currentTime, duration, progressPercent,
@@ -269,5 +297,6 @@ export function useAudioPlayer() {
     updateVolume, seekTo, formatTime,
     playClickSound, playUnlockSound, duckMusic,
     resetAudio,
+    getAudioElement, getAnalyser,
   }
 }

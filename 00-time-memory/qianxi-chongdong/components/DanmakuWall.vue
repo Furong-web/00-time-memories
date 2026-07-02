@@ -16,6 +16,8 @@
           opacity: mode === 'background' ? '0.3' : '0.7',
         }"
       >
+
+    
         <span class="dm-avatar">{{ dm.avatar }}</span>
         <span class="dm-text">{{ dm.text }}</span>
       </div>
@@ -51,7 +53,6 @@ defineEmits(['openWall'])
 // ===== 弹幕数据 =====
 const flyingMessages = ref([])
 let timer = null
-let idx = 0
 
 // 弹幕颜色调色板（复古暖色调）
 const COLORS = [
@@ -73,22 +74,23 @@ const createDanmakuItem = (msg, i) => ({
   color: COLORS[Math.floor(Math.random() * COLORS.length)],
 })
 
-// ===== 持续生成弹幕 =====
+// ===== 持续生成弹幕（随机取消息） =====
 const startDanmaku = (msgs) => {
   if (!msgs || msgs.length === 0) return
 
   const BATCH = props.mode === 'background' ? 3 : 4
   const INTERVAL = props.mode === 'background' ? 3500 : 2500
 
+  const pickRandom = () => msgs[Math.floor(Math.random() * msgs.length)]
+
   const spawn = () => {
-    if (idx >= msgs.length) idx = 0
     const newItems = []
-    for (let i = 0; i < BATCH && idx < msgs.length; i++, idx++) {
-      newItems.push(createDanmakuItem(msgs[idx], i))
+    for (let i = 0; i < BATCH; i++) {
+      newItems.push(createDanmakuItem(pickRandom(), i))
     }
     flyingMessages.value = [...flyingMessages.value.slice(-20), ...newItems]
 
-    // 清理旧的（最老的一批）
+    // 清理旧的
     if (flyingMessages.value.length > 30) {
       flyingMessages.value = flyingMessages.value.slice(-25)
     }
@@ -108,7 +110,6 @@ const stopDanmaku = () => {
 // ===== 监听消息变化 =====
 watch(() => props.messages, (newVal) => {
   stopDanmaku()
-  idx = 0
   flyingMessages.value = []
   if (newVal && newVal.length > 0) {
     startDanmaku(newVal)

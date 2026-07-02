@@ -24,6 +24,16 @@
         <span class="spot-circle">⚪</span>
       </div>
 
+        <!-- 3D 人物（球员） -->
+        <div class="character-3d">
+          <ClientOnly>
+            <ThreeCharacter />
+            <template #fallback>
+              <div class="char-placeholder">🏃</div>
+            </template>
+          </ClientOnly>
+        </div>
+
         <!-- 篮球 -->
         <div class="ball" :class="{ 'ball-scored': scoredOnce }"
           :style="{ left: ballX + 'px', bottom: ballY + 'px' }">
@@ -258,6 +268,28 @@ onMounted(() => { document.querySelector('.basketball-container')?.focus() })
 
 .ball { position: absolute; width: 56px; height: 56px; font-size: 56px; display: flex; align-items: center; justify-content: center; z-index: 5; transition: left 0.08s, bottom 0.08s; cursor: default; user-select: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.4)); transform: translate(-50%, -50%); }
 .ball-scored { opacity: 0.4; }
+
+/* 3D 人物 */
+.character-3d {
+  position: absolute;
+  left: -10px;
+  bottom: -30px;
+  width: 140px;
+  height: 240px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0.85;
+  transition: opacity 0.6s;
+}
+.char-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font-size: 60px;
+  opacity: 0.2;
+}
 
 /* 飞行中的球 */
 .fly-ball { position: absolute; font-size: 40px; z-index: 6; pointer-events: none; transform: translate(-50%, -50%); transition: none; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.5)); }
