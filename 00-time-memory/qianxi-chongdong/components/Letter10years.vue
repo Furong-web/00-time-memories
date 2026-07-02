@@ -81,7 +81,7 @@
           <span class="divider-line"></span>
         </div>
 
-        <!-- 现在的回复 -->
+        <!-- 对过去的回信 -->
         <div class="reply-section" v-if="stage === 'reply'">
           <div class="reply-date">{{ today }}</div>
           <textarea 
@@ -93,25 +93,42 @@
           <button class="send-btn" @click="sendReply">✉️ 寄给过去的自己</button>
         </div>
 
+        <!-- 对未来的写信 -->
+        <div class="reply-section" v-if="stage === 'write'">
+          <div v-if="showFutureGuide" class="guide-banner">
+            ✅ 回信已寄出！<br>再给十年后的自己写封信吧 📮
+          </div>
+          <div class="reply-date write-header">📮 给十年后的自己</div>
+          <textarea 
+            class="reply-textarea" 
+            v-model="replyText" 
+            placeholder="十年后的你，还记得今天吗？写下此刻的心情、梦想和想对自己说的话……"
+            rows="6"
+          ></textarea>
+          <button class="send-btn" @click="sendReply">✉️ 封存这封信</button>
+          <button v-if="showFutureGuide" class="skip-btn write-skip" @click="skipFuture">⏭️ 下次再说</button>
+        </div>
+
         <!-- 已回复的对话 -->
         <div class="replied-section" v-if="stage === 'replied'">
           <p class="handwrite reply-handwrite">
             {{ replyText || '……' }}
             <br><br>
-            —— {{ today }} 的你
+            —— {{ today }} 写给十年后的自己
           </p>
           <div class="dialog-bubble">
-            <span class="dialog-icon">📬</span>
-            <span class="dialog-text">过去的你已收到回信 ✨</span>
+            <span class="dialog-icon">🕯️</span>
+            <span class="dialog-text">时光胶囊已封存，2036 年再开启 ✨</span>
           </div>
           <button class="finish-btn" @click="finishJourney">💫 完成旅程</button>
         </div>
 
-        <!-- 底部回复按钮（未回复时显示） -->
+        <!-- 底部操作（未回复时显示） -->
         <div class="letter-footer" v-if="stage === 'letter'">
           <div class="footer-seal">💌 2026 · 已开启</div>
           <div class="footer-actions">
             <button class="reply-btn" @click="stage = 'reply'">✍️ 给过去的自己回信</button>
+            <button class="reply-btn" @click="stage = 'write'">✍️ 写一封给未来的信</button>
             <button class="skip-btn" @click="skipReply">⏭️ 跳过</button>
           </div>
         </div>
@@ -148,8 +165,10 @@ import DanmakuWall from './DanmakuWall.vue'
 
 const emit = defineEmits(['complete', 'restart', 'unlock'])
 
-const stage = ref('letter')  // 'letter' | 'reply' | 'replied'
+const stage = ref('letter')  // 'letter' | 'reply' | 'write' | 'replied'
 const replyText = ref('')
+const savedReplyText = ref('')  // 回复过去的信内容（方便跳过未来信后恢复）
+const showFutureGuide = ref(false)  // 是否展示"再写一封未来信"引导
 const showCelebration = ref(false)
 const today = new Date().toISOString().slice(0, 10).replace(/-/g, '.')
 
@@ -224,11 +243,21 @@ const formatWallTime = (t) => {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
 }
 
-const sendReply = () => {
-  if (replyText.value.trim()) {
+const sendReply = async () => {
+  if (!replyText.value.trim()) return
+
+  if (stage.value === 'reply') {
+    // 给过去的回信 → 保存后引导写信给未来
+    await saveFutureLetter()
+    savedReplyText.value = replyText.value
+    replyText.value = ''
+    showFutureGuide.value = true
+    stage.value = 'write'
+  } else if (stage.value === 'write') {
+    // 写给未来的信 → 保存后完成
+    await saveFutureLetter()
     stage.value = 'replied'
     emit('unlock')
-    saveFutureLetter()
   }
 }
 
@@ -262,6 +291,13 @@ const skipReply = () => {
   stage.value = 'replied'
   emit('unlock')
   replyText.value = '……'
+}
+
+// 跳过写信给未来（从 write 模式退出）
+const skipFuture = () => {
+  replyText.value = savedReplyText.value || '……'
+  stage.value = 'replied'
+  emit('unlock')
 }
 
 const reviewAgain = () => {
@@ -370,6 +406,11 @@ onMounted(() => {
   font-size: 11px; color: rgba(100,80,50,0.3);
   margin-bottom: 12px; text-align: right;
 }
+.write-header {
+  font-size: 14px; color: #5a3a1a;
+  text-align: center; margin-bottom: 16px;
+  letter-spacing: 2px; font-weight: 600;
+}
 .reply-textarea {
   width: 100%; box-sizing: border-box;
   background: rgba(255,248,240,0.3);
@@ -460,19 +501,22 @@ onMounted(() => {
   letter-spacing: 6px; margin-bottom: 16px;
 }
 .reply-btn {
-  background: rgba(160,120,60,0.06);
-  border: 1px solid rgba(160,120,60,0.1);
+  background: linear-gradient(135deg, rgba(200,160,100,0.12), rgba(160,120,60,0.06));
+  border: 1px solid rgba(200,160,100,0.15);
   color: #5a3a1a;
-  padding: 10px 24px;
+  padding: 12px 28px;
   border-radius: 30px;
   font-size: 14px;
   cursor: pointer;
   transition: all 0.3s;
   font-family: inherit;
+  letter-spacing: 1px;
 }
 .reply-btn:hover {
-  background: rgba(160,120,60,0.1);
-  border-color: rgba(160,120,60,0.15);
+  background: linear-gradient(135deg, rgba(200,160,100,0.2), rgba(160,120,60,0.12));
+  border-color: rgba(200,160,100,0.25);
+  box-shadow: 0 4px 20px rgba(160,120,60,0.1);
+  transform: translateY(-1px);
 }
 .skip-btn {
   background: transparent;
@@ -487,6 +531,23 @@ onMounted(() => {
 }
 .skip-btn:hover {
   color: rgba(100,80,50,0.4);
+}
+.write-skip {
+  display: block; margin: 12px auto 0;
+}
+
+/* ===== 引导横幅 ===== */
+.guide-banner {
+  background: linear-gradient(135deg, rgba(200,160,100,0.1), rgba(160,120,60,0.04));
+  border: 1px solid rgba(200,160,100,0.12);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  text-align: center;
+  font-size: 14px;
+  color: #5a3a1a;
+  line-height: 1.6;
+  animation: fadeUp 0.5s ease;
 }
 
 @keyframes fadeUp {
