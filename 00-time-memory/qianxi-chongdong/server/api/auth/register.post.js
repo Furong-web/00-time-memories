@@ -6,8 +6,16 @@ const JWT_SECRET = process.env.JWT_SECRET || 'qianxi-dev-secret'
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || ''
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event)
+  let body
+  try {
+    body = await readBody(event)
+  } catch (e) {
+    console.error('[register] 解析请求体失败:', e.message)
+    return { success: false, error: '请求参数异常，请重试' }
+  }
+
   const { username, password, nickname, gender } = body
+  console.log('[register] 收到注册请求:', { username, hasPassword: !!password })
 
   // ===== 校验 =====
   if (!username || !password) {
@@ -20,15 +28,26 @@ export default defineEventHandler(async (event) => {
     return { success: false, error: '密码长度至少 4 位' }
   }
 
-  const db = await useDatabase()
+  let db
+  try {
+    db = await useDatabase()
+  } catch (e) {
+    console.error('[register] 数据库连接失败:', e.message)
+    return { success: false, error: '数据库连接失败，请稍后重试' }
+  }
 
   // ===== 检查用户名唯一性 =====
-  const [existing] = await db.query(
-    'SELECT id FROM users WHERE username = ?',
-    [username]
-  )
-  if (existing && existing.length > 0) {
-    return { success: false, error: '该用户名已被注册，换一个吧' }
+  try {
+    const [existing] = await db.query(
+      'SELECT id FROM users WHERE username = ?',
+      [username]
+    )
+    if (existing && existing.length > 0) {
+      return { success: false, error: '该用户名已被注册，换一个吧' }
+    }
+  } catch (e) {
+    console.error('[register] 查询用户失败:', e.message)
+    return { success: false, error: '查询数据库失败，请重试' }
   }
 
   // ===== bcrypt 哈希密码 =====

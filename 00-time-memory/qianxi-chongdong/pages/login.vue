@@ -90,7 +90,9 @@ onMounted(async () => {
 
 // 监听全局错误
 import { watch } from 'vue'
-watch(error, (v) => { errorMsg.value = v })
+watch(error, (v) => {
+  if (typeof v === 'string' && v) errorMsg.value = v
+})
 
 const handleLogin = async () => {
   if (submitting.value) return

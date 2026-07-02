@@ -44,14 +44,20 @@ export default defineEventHandler(async (event) => {
     'SELECT * FROM users WHERE username = ?',
     [username]
   )
+  console.log('[login] 查询用户:', username, '结果行数:', rows?.length || 0)
+
   if (!rows || rows.length === 0) {
+    console.log('[login] 用户不存在:', username)
     return { success: false, error: '用户名或密码错误' }
   }
 
   const user = rows[0]
+  console.log('[login] 用户存在, 密码哈希前缀:', (user.password || '').substring(0, 20))
 
   // ===== bcrypt 比对密码 =====
   const match = bcrypt.compareSync(password, user.password)
+  console.log('[login] 密码比对结果:', match)
+
   if (!match) {
     return { success: false, error: '用户名或密码错误' }
   }

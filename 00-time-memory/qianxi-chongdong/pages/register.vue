@@ -131,7 +131,9 @@ const message = ref('')
 const showPassword = ref(false)
 const showConfirmPwd = ref(false)
 
-watch(error, (v) => { errorMsg.value = v })
+watch(error, (v) => {
+  if (typeof v === 'string' && v) errorMsg.value = v
+})
 
 const handleRegister = async () => {
   if (submitting.value) return
@@ -145,15 +147,32 @@ const handleRegister = async () => {
 
   submitting.value = true
   errorMsg.value = ''
-  const ok = await register(
-    form.username.trim(),
-    form.password,
-    form.nickname.trim() || form.username.trim(),
-    form.gender || null
-  )
-  submitting.value = false
-  if (ok) router.replace('/login')
-  message.value = '注册成功，现在去登录吧 ✨'
+  message.value = ''
+
+  try {
+    const ok = await register(
+      form.username.trim(),
+      form.password,
+      form.nickname.trim() || form.username.trim(),
+      form.gender || null
+    )
+    submitting.value = false
+
+    if (ok) {
+      message.value = '注册成功，正在跳转到登录页 ✨'
+      setTimeout(() => router.replace('/login'), 1200)
+    } else {
+      // register() 内部已通过 error ref 设置了 errorMsg，这里确保显示
+      if (!errorMsg.value && typeof error.value === 'string') {
+        errorMsg.value = error.value
+      }
+    }
+  } catch (e) {
+    submitting.value = false
+    console.error('[register] 注册请求异常:', e)
+    const errMsg = e?.data?.error || e?.message || '注册失败，请检查网络后重试'
+    errorMsg.value = typeof errMsg === 'string' ? errMsg : '注册失败，请稍后再试'
+  }
 }
 
 // 浮动文字装饰

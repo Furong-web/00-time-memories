@@ -91,6 +91,7 @@ function memoryDB() {
           username: params[0],
           password: params[1],
           nickname: params[2] || null,
+          gender: params[3] || null,
           is_admin: params[0] === ADMIN_USERNAME ? 1 : 0,
           created_at: new Date().toISOString(),
         }
@@ -155,6 +156,7 @@ const MIGRATION_SQL = `
     username    VARCHAR(50)  NOT NULL UNIQUE,
     password    VARCHAR(255) NOT NULL,
     nickname    VARCHAR(50)  DEFAULT NULL,
+    gender      VARCHAR(10)  DEFAULT NULL COMMENT 'male / female',
     is_admin    TINYINT(1)   DEFAULT 0,
     created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_username (username)
@@ -162,6 +164,11 @@ const MIGRATION_SQL = `
 
   INSERT IGNORE INTO stats (id, total_users, total_messages, total_letters) VALUES (1, 0, 0, 0);
 `
+
+// 兼容旧表：给已存在的 users 表添加缺失的 gender 列
+const MIGRATION_ALTER_SQLS = [
+  "ALTER TABLE users ADD COLUMN gender VARCHAR(10) DEFAULT NULL",
+]
 
 // ===== 初始化 MySQL 连接 =====
 async function initMySQL() {
@@ -196,6 +203,19 @@ async function initMySQL() {
       console.log('✅ 数据库表已就绪（自动迁移完成）')
     } catch (migErr) {
       console.warn('⚠️ 自动建表失败（表可能已存在）:', migErr.message)
+    }
+
+    // 兼容旧表：尝试添加缺失列（忽略"列已存在"错误）
+    for (const alterSql of MIGRATION_ALTER_SQLS) {
+      try {
+        await pool.query(alterSql)
+        console.log('✅ 兼容迁移:', alterSql)
+      } catch (alterErr) {
+        // 忽略 Duplicate column name 错误，其他错误记录日志
+        if (!alterErr.message?.includes('Duplicate column')) {
+          console.warn('⚠️ 兼容迁移跳过:', alterErr.message)
+        }
+      }
     }
 
     return pool
