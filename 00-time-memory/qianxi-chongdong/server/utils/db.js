@@ -10,6 +10,7 @@ const memoryStore = {
   time_messages: [],
   future_letters: [],
   user_progress: {},
+  users: [],
   stats: { total_users: 0, total_messages: 0, total_letters: 0 },
 }
 
@@ -82,6 +83,32 @@ function memoryDB() {
         return [[{ affectedRows: 1 }]]
       }
 
+      // INSERT INTO users
+      if (sqlUpper.includes('INSERT INTO USERS')) {
+        const ADMIN_USERNAME = process.env.ADMIN_USERNAME || ''
+        const row = {
+          id: memoryStore.users.length + 1,
+          username: params[0],
+          password: params[1],
+          nickname: params[2] || null,
+          is_admin: params[0] === ADMIN_USERNAME ? 1 : 0,
+          created_at: new Date().toISOString(),
+        }
+        memoryStore.users.push(row)
+        memoryStore.stats.total_users = memoryStore.users.length
+        return [[{ ...row, insertId: row.id }]]
+      }
+
+      // SELECT FROM users (by username or all)
+      if (sqlUpper.includes('SELECT') && sqlUpper.includes('FROM USERS')) {
+        const username = params && params[0]
+        if (sqlUpper.includes('WHERE')) {
+          const user = memoryStore.users.find(u => u.username === username)
+          return [user ? [user] : []]
+        }
+        return [memoryStore.users]
+      }
+
       return [[]]
     },
   }
@@ -121,6 +148,16 @@ const MIGRATION_SQL = `
     total_messages  INT NOT NULL DEFAULT 0,
     total_letters   INT NOT NULL DEFAULT 0,
     updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+  CREATE TABLE IF NOT EXISTS users (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    username    VARCHAR(50)  NOT NULL UNIQUE,
+    password    VARCHAR(255) NOT NULL,
+    nickname    VARCHAR(50)  DEFAULT NULL,
+    is_admin    TINYINT(1)   DEFAULT 0,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_username (username)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
   INSERT IGNORE INTO stats (id, total_users, total_messages, total_letters) VALUES (1, 0, 0, 0);

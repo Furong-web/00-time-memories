@@ -13,7 +13,7 @@
       <!-- ===== 电脑主体 ===== -->
       <div class="pc-box">
         <!-- 显示器 -->
-        <div class="monitor" :class="{ 'monitor-on': isPoweredOn }">
+        <div class="monitor" :class="{ 'monitor-on': isPoweredOn, 'game-open': gameLaunched }">
           <div class="monitor-screen">
             <!-- 未开机 -->
             <div v-if="!isPoweredOn" class="screen-off">
@@ -51,17 +51,22 @@
 
               <!-- 游戏窗口 -->
               <div v-if="gameLaunched && !winMinimized" class="game-screen-overlay">
-                <div class="game-window" :class="{ 'win-maximized': winMaximized }">
+                <div class="game-window" :class="{ 'win-maximized': winMaximized, 'game-window-game': gameLaunched }">
                   <div class="game-titlebar">
-                    <span>🎮 森林冰火人</span>
+                    <span>🎮 森林冰火人 {{ gameLaunched && !resultShown ? '· 游戏中' : resultShown ? '· 已通关 ✓' : '' }}</span>
                     <span class="win-btns">
                       <button class="win-btn" @click="minimizeWin" title="最小化">—</button>
                       <button class="win-btn" @click="toggleMaximize" title="最大化">{{ winMaximized ? '❐' : '□' }}</button>
                       <button class="win-btn win-close" @click="closeWin" title="关闭">✕</button>
                     </span>
                   </div>
-                  <div class="game-content" style="padding:0;">
-                    <img src="/images/fireboy-watergirl.png" class="game-screenshot" alt="森林冰火人" />
+                  <div class="game-content game-content-game">
+                    <ClientOnly>
+                      <GameFireboy v-if="gameLaunched && !resultShown" @complete="onGameComplete" />
+                      <template #fallback>
+                        <div class="game-loading">🔄 加载游戏中...</div>
+                      </template>
+                    </ClientOnly>
                   </div>
                 </div>
               </div>
@@ -146,7 +151,8 @@
         <div class="clue-text">
           <span v-if="!isPoweredOn">点击 <strong>主机</strong> 开机</span>
           <span v-else-if="!isBootComplete">⏳ 等待 Windows XP 启动……</span>
-          <span v-else-if="!gameLaunched">双击桌面 <strong>"小游戏.exe"</strong></span>
+          <span v-else-if="!gameLaunched">双击桌面 <strong>"小游戏.exe"</strong> 开始玩 🎮</span>
+          <span v-else-if="!resultShown" style="color:#ffd700;">🎮 <strong>键盘</strong> ← → 移动 · ↑/空格 跳跃 · 手机触屏操控</span>
           <span v-else style="color:#ffd700;">🎮 已通关！点击底部 📼 继续旅程</span>
         </div>
       </div>
@@ -158,6 +164,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
+import GameFireboy from './GameFireboy.vue'
 
 const emit = defineEmits(['complete', 'unlock'])
 
@@ -171,6 +178,7 @@ const winMaximized = ref(false)
 const xpTime = ref('9:41')
 const startMenuOpen = ref(false)
 const showDetailPc = ref(false)
+const resultShown = ref(false)
 let bootTimer = null
 let gameTimer = null
 
@@ -200,8 +208,15 @@ const powerOn = () => {
 const launchGame = () => {
   if (!isBootComplete.value || gameLaunched.value) return
   gameLaunched.value = true
-  emit('unlock')
+  resultShown.value = false
   if (navigator.vibrate) navigator.vibrate([20, 20, 20])
+}
+
+// ===== 游戏通关回调 =====
+const onGameComplete = () => {
+  resultShown.value = true
+  emit('unlock')
+  if (navigator.vibrate) navigator.vibrate([50, 30, 50, 30])
   setTimeout(() => emit('complete'), 500)
 }
 
@@ -221,6 +236,7 @@ const shutdown = () => {
   isBootComplete.value = false
   bootProgress.value = 0
   gameLaunched.value = false
+  resultShown.value = false
   if (navigator.vibrate) navigator.vibrate([50, 20])
 }
 
@@ -237,6 +253,7 @@ const resetPcPuzzle = () => {
   isBootComplete.value = false
   bootProgress.value = 0
   gameLaunched.value = false
+  resultShown.value = false
   winMinimized.value = false
   winMaximized.value = false
   showDetailPc.value = false
@@ -333,6 +350,9 @@ onUnmounted(() => {
   padding: 12px;
   position: relative;
   overflow: hidden;
+}
+.game-open .monitor-screen {
+  min-height: 360px;
 }
 /* 未开机 */
 .screen-off {
@@ -488,6 +508,23 @@ onUnmounted(() => {
   background: #d4d0c8;
   position: relative;
 }
+.game-content-game {
+  padding: 0 !important;
+  min-height: 320px;
+  height: 320px;
+  align-items: stretch;
+  background: #1a1a2e;
+}
+.game-loading {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255,255,255,0.3);
+  font-size: 14px;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
 .game-emoji { font-size: 40px; }
 .game-title {
   font-size: 14px;
@@ -500,6 +537,10 @@ onUnmounted(() => {
 }
 .game-window-wide { max-width: 320px; }
 .win-maximized { max-width: 100% !important; width: 95%; }
+.game-window-game { max-width: 360px !important; }
+@media (min-width: 600px) {
+  .game-window-game { max-width: 420px !important; }
+}
 .win-btn {
   background: none; border: none; color: white; font-size: 12px;
   cursor: pointer; padding: 0 4px; opacity: 0.7; font-family: inherit;

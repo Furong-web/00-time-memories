@@ -48,8 +48,29 @@
       <span class="mode-label">{{ showLyric ? '暂停' : '播放' }}</span>
     </div>
 
-    <!-- 测试/正式模式切换 -->
-    <div class="mode-toggle" @click="testMode = !testMode" :title="testMode ? '点击切换为正式模式' : '点击切换为测试模式'">
+    <!-- 当前用户 -->
+    <div class="user-badge" v-if="authUser" @click="showUserMenu = !showUserMenu">
+      <span class="user-avatar-mini">👤</span>
+      <span class="user-name-mini">{{ authUser.nickname || authUser.username }}</span>
+      <span class="user-arrow" :class="{ 'arrow-up': showUserMenu }">▾</span>
+      <!-- 用户菜单弹窗 -->
+      <div v-if="showUserMenu" class="user-menu" @click.stop>
+        <div class="user-menu-header">
+          <span class="user-menu-icon">👤</span>
+          <span>{{ authUser.nickname || authUser.username }}</span>
+          <span v-if="authUser.isAdmin" class="admin-badge">⚙️ 管理</span>
+        </div>
+        <div class="user-menu-body">
+          <div class="user-menu-item" @click="showUserMenu = false; handleLogout()">
+            <span>🚪</span>
+            <span>退出登录</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 测试/正式模式切换（仅管理员可见） -->
+    <div v-if="isAdmin" class="mode-toggle" @click="testMode = !testMode" :title="testMode ? '点击切换为正式模式' : '点击切换为测试模式'">
       <span class="mode-icon">{{ testMode ? '🧪' : '🎮' }}</span>
       <span class="mode-label">{{ testMode ? '测试' : '正式' }}</span>
     </div>
@@ -110,17 +131,26 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAudioPlayer } from '~/composables/useAudioPlayer'
+import { useAuth } from '~/composables/useAuth'
 
 const { isPlaying: showLyric, togglePlay: globalToggle } = useAudioPlayer()
+const { user: authUser, isLoggedIn, isAdmin, logout } = useAuth()
 
 // ===== 数据库状态 =====
+const showUserMenu = ref(false)
 const dbMode = ref('checking')
 const dbStatusText = computed(() => {
   if (dbMode.value === 'mysql') return 'MySQL 数据库已连接'
   if (dbMode.value === 'memory') return '内存存储模式（数据重启后丢失）'
   return '正在检测数据库...'
+})
+
+// 非管理员强制正式模式
+import { watch } from 'vue'
+watch(isAdmin, (v) => {
+  if (!v) testMode.value = false
 })
 
 const checkDbHealth = async () => {
@@ -175,19 +205,22 @@ const currentScene = ref(0)
 const completed = ref(Array(TOTAL).fill(false))
 const testMode = ref(true)  // true=测试模式（任意跳转） false=正式模式（顺序解锁）
 
-// ===== 用户标识（localStorage 持久化） =====
-const getUserId = () => {
-  let id = null
-  if (typeof window !== 'undefined') {
-    id = localStorage.getItem('qianxi_user_id')
+// ===== 用户标识（来自登录认证） =====
+const userId = computed(() => {
+  if (authUser.value) {
+    return authUser.value.username
+  }
+  // 兜底：未登录时用随机 ID（正常情况下不会发生，因为有路由守卫）
+  if (import.meta.client) {
+    let id = localStorage.getItem('qianxi_user_id')
     if (!id) {
-      id = 'user_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
+      id = 'user_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36)
       localStorage.setItem('qianxi_user_id', id)
     }
+    return id
   }
-  return id || 'default_user'
-}
-const userId = ref('')
+  return 'default_user'
+})
 
 // ===== 加载进度 =====
 const loadProgress = async () => {
@@ -250,11 +283,30 @@ const goToScene = (i) => { currentScene.value = i }
 const allDone = computed(() => completed.value.every(Boolean))
 const restart = () => { currentScene.value = 0; completed.value = Array(TOTAL).fill(false); testMode.value = true }
 
+// ===== 退出登录 =====
+const handleLogout = () => {
+  showUserMenu.value = false
+  logout()
+  window.location.href = '/login'
+}
+
+// 点击外部关闭用户菜单
+const closeUserMenu = (e) => {
+  if (!e.target.closest('.user-badge')) {
+    showUserMenu.value = false
+  }
+}
+
 // ===== 页面挂载 =====
 onMounted(() => {
-  userId.value = getUserId()
+  // userId.value 现在是 computed，不用手动赋值
   loadProgress()
   checkDbHealth()
+  document.addEventListener('click', closeUserMenu)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', closeUserMenu)
 })
 </script>
 
@@ -305,6 +357,46 @@ onMounted(() => {
   transition:all .3s;user-select:none
 }
 .music-toggle:hover{background:rgba(0,0,0,.7)}
+
+/* 用户徽章 */
+.user-badge{
+  position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:1000;
+  display:flex;align-items:center;gap:6px;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(12px);
+  padding:4px 14px 4px 10px;border-radius:20px;
+  border:1px solid rgba(255,255,255,.06);cursor:pointer;
+  transition:all .3s;user-select:none;font-family:'PingFang SC','Microsoft YaHei',sans-serif;
+}
+.user-badge:hover{background:rgba(0,0,0,.7)}
+.user-avatar-mini{font-size:16px}
+.user-name-mini{font-size:12px;color:rgba(255,215,0,0.6);letter-spacing:1px;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-arrow{font-size:10px;color:rgba(255,255,255,0.15);transition:transform .3s}
+.user-arrow.arrow-up{transform:rotate(180deg)}
+/* 用户菜单 */
+.user-menu{
+  position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  min-width:140px;
+  background:rgba(20,15,10,.95);backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.06);border-radius:14px;
+  box-shadow:0 8px 30px rgba(0,0,0,.5);overflow:hidden;
+  animation:menuIn .2s ease;z-index:1001;
+}
+@keyframes menuIn{from{opacity:0;transform:translateX(-50%) translateY(-6px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+.user-menu-header{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.04);
+  font-size:13px;color:rgba(255,215,0,0.5);letter-spacing:1px;
+}
+.user-menu-icon{font-size:18px}
+.admin-badge{font-size:10px;margin-left:auto;color:rgba(255,215,0,0.3);letter-spacing:0}
+.user-menu-body{padding:4px 0}
+.user-menu-item{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 14px;cursor:pointer;font-size:12px;
+  color:rgba(255,255,255,.3);transition:all .15s;letter-spacing:1px;
+}
+.user-menu-item:hover{background:rgba(255,80,80,.08);color:#ff6b6b}
+
 
 /* 模式切换按钮 */
 .mode-toggle{
@@ -408,5 +500,9 @@ onMounted(() => {
   .wall-btn{top:56px;right:12px}
   .db-status{top:56px;left:10px;padding:3px 8px;}
   .db-label{display:none}
+  .user-badge{top:16px;left:auto;right:56px;transform:none;padding:3px 10px 3px 6px;max-width:120px}
+  .user-name-mini{font-size:11px;max-width:60px}
+  .user-menu{left:auto;right:0;transform:none;min-width:120px}
+  @keyframes menuIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
 }
 </style>

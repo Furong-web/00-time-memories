@@ -31,7 +31,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, onBeforeUnmount, watch } from 'vue'
 
 const props = defineProps({
   mode: {
@@ -63,36 +63,70 @@ const COLORS = [
 
 const AVATARS = ['💬', '📝', '💌', '⭐', '🌸', '🎵', '💭', '✨', '🕊️', '📮']
 
-// ===== 生成弹幕项 =====
-const createDanmakuItem = (msg, i) => ({
-  key: `dm-${Date.now()}-${i}`,
-  text: msg.message || msg.content || '',
-  avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
-  top: 5 + Math.random() * 80,       // 5%~85% 高度范围
-  duration: props.mode === 'background' ? 8 + Math.random() * 8 : 6 + Math.random() * 8,
-  delay: Math.random() * 2,
-  color: COLORS[Math.floor(Math.random() * COLORS.length)],
-})
+// ===== 固定轨道（10条互不重叠的水平线） =====
+const TRACK_COUNT = 10
+const TRACK_TOP_RANGE = [8, 82]  // 8%~82% 高度范围
+const TRACK_STEP = (TRACK_TOP_RANGE[1] - TRACK_TOP_RANGE[0]) / TRACK_COUNT
 
-// ===== 持续生成弹幕（随机取消息） =====
+// 每条轨道最后一条弹幕的生成时间戳（用于间隔控制）
+const trackLastTime = new Array(TRACK_COUNT).fill(0)
+
+// 获取当前空闲轨道（距上次生成最久的）
+function getIdleTrack() {
+  const now = Date.now()
+  let idleIdx = 0
+  let maxGap = 0
+  for (let i = 0; i < TRACK_COUNT; i++) {
+    const gap = now - trackLastTime[i]
+    if (gap > maxGap) {
+      maxGap = gap
+      idleIdx = i
+    }
+  }
+  trackLastTime[idleIdx] = now
+  return idleIdx
+}
+
+// ===== 生成单条弹幕（放入空闲轨道） =====
+const createDanmakuItem = (msg) => {
+  const trackIdx = getIdleTrack()
+  const top = TRACK_TOP_RANGE[0] + trackIdx * TRACK_STEP + TRACK_STEP / 2
+
+  // 弹幕越长，飞得越慢（保证所有弹幕横向停留时间相近）
+  const text = msg.message || msg.content || ''
+  const textLen = text.length
+  const baseDuration = props.mode === 'background' ? 18 : 16
+  const duration = baseDuration + textLen * 0.15
+
+  return {
+    key: `dm-${Date.now()}-${trackIdx}`,
+    text,
+    avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
+    top,
+    duration,
+    delay: 0,           // 无延迟，立即出发
+    color: COLORS[Math.floor(Math.random() * COLORS.length)],
+    trackIdx,           // 记录轨道，用于清理
+  }
+}
+
+// ===== 持续生成弹幕（每次只出1条） =====
 const startDanmaku = (msgs) => {
   if (!msgs || msgs.length === 0) return
 
-  const BATCH = props.mode === 'background' ? 3 : 4
-  const INTERVAL = props.mode === 'background' ? 3500 : 2500
+  // 背景模式：12秒一条；全屏模式：8秒一条
+  const INTERVAL = props.mode === 'background' ? 12000 : 8000
 
   const pickRandom = () => msgs[Math.floor(Math.random() * msgs.length)]
 
   const spawn = () => {
-    const newItems = []
-    for (let i = 0; i < BATCH; i++) {
-      newItems.push(createDanmakuItem(pickRandom(), i))
-    }
-    flyingMessages.value = [...flyingMessages.value.slice(-20), ...newItems]
+    const newItem = createDanmakuItem(pickRandom())
+    flyingMessages.value = [...flyingMessages.value, newItem]
 
-    // 清理旧的
-    if (flyingMessages.value.length > 30) {
-      flyingMessages.value = flyingMessages.value.slice(-25)
+    // 每轨道最多保留1条（新弹幕会自动覆盖旧轨道弹幕的视觉效果）
+    // 但为了动画不中断，保留最多15条
+    if (flyingMessages.value.length > 15) {
+      flyingMessages.value = flyingMessages.value.slice(-15)
     }
   }
 
@@ -111,6 +145,7 @@ const stopDanmaku = () => {
 watch(() => props.messages, (newVal) => {
   stopDanmaku()
   flyingMessages.value = []
+  trackLastTime.fill(0)
   if (newVal && newVal.length > 0) {
     startDanmaku(newVal)
   }
