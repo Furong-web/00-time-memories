@@ -296,6 +296,7 @@ export function useAudioPlayer() {
     playlist, currentSongIndex, currentSong,
     isPlaying, volume, currentTime, duration, progressPercent,
     currentLyrics,
+    lyricsData,
     playMusic, pauseMusic, togglePlay,
     nextSong, prevSong, playSongByIndex,
     updateVolume, seekTo, formatTime,

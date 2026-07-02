@@ -43,8 +43,17 @@
                   <span>▶ {{ isPlaying ? '播放中' : '已暂停' }}</span>
                   <span class="play-time">{{ currentTimeDisplay }}</span>
                 </div>
+
+                <!-- 前奏倒计时 -->
+                <div v-if="showCountdown" class="countdown-overlay">
+                  <div class="countdown-dot" :class="{ 'dot-pulse': showCountdown }">
+                    <span class="countdown-num">{{ countdownNum || '' }}</span>
+                  </div>
+                  <span class="countdown-label">前奏中…</span>
+                </div>
+
                 <!-- 歌词 -->
-                <div v-if="isPlaying && hasLyrics" class="mp3-lyrics">
+                <div v-else-if="isPlaying && hasLyrics" class="mp3-lyrics">
                   <span class="mp3-lyric-prev">{{ mp3Lyrics.prev }}</span>
                   <span class="mp3-lyric-curr">{{ mp3Lyrics.curr }}</span>
                   <span class="mp3-lyric-next">{{ mp3Lyrics.next }}</span>
@@ -140,10 +149,17 @@ const emit = defineEmits(['complete', 'unlock'])
 
 // ===== 全局播放器 =====
 const { isPlaying, volume, currentTime: globalTime, currentLyrics, currentSongIndex, currentSong: globalSong,
-        playSongByIndex, togglePlay, updateVolume, formatTime } = useAudioPlayer()
+        playSongByIndex, togglePlay, updateVolume, formatTime, lyricsData } = useAudioPlayer()
 
 // ===== MP3 专用歌曲范围（index 2-4，不分手的恋爱/玫瑰花的葬礼/稻香） =====
 const MP3_SONGS = [2, 3, 4]  // 不分手的恋爱 / 玫瑰花的葬礼 / 稻香
+
+// ===== 歌词首句时间（用于前奏倒计时） =====
+const firstLyricTime = computed(() => {
+  const lyrics = lyricsData[currentSongIndex.value]
+  if (!lyrics || lyrics.length === 0) return Infinity
+  return lyrics[0].time
+})
 
 const switchMp3Song = (delta) => {
   const currentIdx = MP3_SONGS.indexOf(currentSongIndex.value)
@@ -190,6 +206,33 @@ const bootProgress = ref(0)
 const secretFound = ref(false)
 const showDetail = ref(false)
 const nextPressCount = ref(0)
+
+// ===== 前奏倒计时 =====
+const showCountdown = ref(false)
+const countdownNum = ref(0)
+
+// 根据音频播放时间驱动倒计时：首句前 3s 开始
+watch(globalTime, (t) => {
+  const firstTime = firstLyricTime.value
+  if (!isPlaying.value || firstTime === Infinity) {
+    showCountdown.value = false
+    return
+  }
+  if (t >= firstTime) {
+    // 歌词已开始，隐藏倒计时
+    showCountdown.value = false
+    return
+  }
+  if (t >= firstTime - 3) {
+    showCountdown.value = true
+    countdownNum.value = Math.ceil(firstTime - t)
+  } else {
+    showCountdown.value = false
+  }
+})
+
+// 切歌或停止时复位
+watch(isPlaying, (v) => { if (!v) { showCountdown.value = false } })
 
 let bootTimer = null
 let longPressTimer = null
@@ -278,6 +321,9 @@ const resetPuzzle = () => {
   showDetail.value = false
   nextPressCount.value = 0
   if (bootTimer) clearInterval(bootTimer)
+  // 重置倒计时
+  showCountdown.value = false
+  countdownNum.value = 0
 }
 </script>
 
@@ -540,6 +586,55 @@ const resetPuzzle = () => {
   letter-spacing: 2px;
 }
 .reset-btn:hover { color: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.06); }
+/* ===== 前奏倒计时圆点 ===== */
+.countdown-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px 0;
+  animation: fadeUp 0.4s ease;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.countdown-dot {
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  background: rgba(78, 205, 196, 0.08);
+  border: 2px solid rgba(78, 205, 196, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.countdown-num {
+  font-size: 22px;
+  font-weight: 700;
+  color: #4ecdc4;
+  font-family: 'Courier New', monospace;
+}
+.dot-pulse {
+  animation: dotPulse 1s ease-in-out infinite alternate;
+}
+@keyframes dotPulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(78, 205, 196, 0.2), inset 0 0 8px rgba(78, 205, 196, 0.05);
+    transform: scale(1);
+  }
+  to {
+    box-shadow: 0 0 16px 6px rgba(78, 205, 196, 0.08), inset 0 0 14px rgba(78, 205, 196, 0.08);
+    transform: scale(1.08);
+  }
+}
+.countdown-label {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.06);
+  letter-spacing: 3px;
+}
+
 @media (max-width: 480px) {
   .puzzle-wrapper { padding: 16px; }
   .puzzle-header h2 { font-size: 17px; }
