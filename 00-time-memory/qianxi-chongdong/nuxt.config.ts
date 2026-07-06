@@ -3,6 +3,16 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  // ===== Vercel 部署配置（仅在构建时生效，不影响本地开发） =====
+  nitro: {
+    preset: 'vercel',
+    vercel: {
+      config: {
+        nodeVersion: '18.x',
+      },
+    },
+  },
+
   // ===== PWA 支持 =====
   modules: ['@vite-pwa/nuxt'],
 

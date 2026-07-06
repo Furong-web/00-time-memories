@@ -1,5 +1,10 @@
 /**
- * 数据库工具 - 优先 MySQL，不可用时降级为内存存储
+ * 数据库工具 - 优先 PlanetScale/MySQL，不可用时降级为内存存储
+ *
+ * 连接方式优先级:
+ *   1. DATABASE_URL（PlanetScale 连接字符串，推荐）
+ *   2. DB_HOST + DB_USER + DB_PASSWORD + DB_NAME（独立配置）
+ *   3. 内存存储（开发环境降级）
  */
 
 let dbMode = 'auto' // 'mysql' | 'memory'
@@ -116,6 +121,7 @@ function memoryDB() {
 }
 
 // ===== 自动建表 SQL =====
+// 注意：PlanetScale 不支持 JSON 列类型，所以 user_progress.unlocked_items 使用 TEXT
 const MIGRATION_SQL = `
   CREATE TABLE IF NOT EXISTS time_messages (
     id          INT AUTO_INCREMENT PRIMARY KEY,
@@ -137,7 +143,7 @@ const MIGRATION_SQL = `
   CREATE TABLE IF NOT EXISTS user_progress (
     user_id        VARCHAR(100) NOT NULL PRIMARY KEY,
     current_level  INT          NOT NULL DEFAULT 1,
-    unlocked_items JSON         NULL DEFAULT NULL,
+    unlocked_items TEXT         NULL DEFAULT NULL COMMENT 'JSON 数组字符串，如 ["classroom","mp3"]',
     created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_updated_at (updated_at DESC)
@@ -170,26 +176,51 @@ const MIGRATION_ALTER_SQLS = [
   "ALTER TABLE users ADD COLUMN gender VARCHAR(10) DEFAULT NULL",
 ]
 
-// ===== 初始化 MySQL 连接 =====
+// ===== 初始化 MySQL/PlanetScale 连接 =====
 async function initMySQL() {
   if (pool) return pool
   try {
     const mysql = await import('mysql2/promise')
     const mod = mysql.default || mysql
-    pool = mod.createPool({
-      host: process.env.DB_HOST || 'localhost',
-      port: parseInt(process.env.DB_PORT) || 3306,
-      user: process.env.DB_USER || 'root',
-      password: process.env.DB_PASSWORD || '',
-      database: process.env.DB_NAME || 'qianxi_chongdong',
-      waitForConnections: true,
-      connectionLimit: 5,
-      connectTimeout: 3000,
-    })
+
+    const databaseUrl = process.env.DATABASE_URL
+    if (databaseUrl) {
+      // ===== 方式 1：使用 DATABASE_URL（PlanetScale 连接字符串） =====
+      try {
+        const parsed = new URL(databaseUrl)
+        pool = mod.createPool({
+          host: parsed.hostname,
+          port: parseInt(parsed.port) || 3306,
+          user: decodeURIComponent(parsed.username),
+          password: decodeURIComponent(parsed.password),
+          database: parsed.pathname.replace(/^\//, ''),
+          waitForConnections: true,
+          connectionLimit: 2,
+          connectTimeout: 10000,
+          ssl: { rejectUnauthorized: true },
+        })
+      } catch (urlErr) {
+        throw new Error('DATABASE_URL 格式解析失败: ' + urlErr.message)
+      }
+    } else {
+      // ===== 方式 2：使用独立配置 =====
+      pool = mod.createPool({
+        host: process.env.DB_HOST || 'localhost',
+        port: parseInt(process.env.DB_PORT) || 3306,
+        user: process.env.DB_USER || 'root',
+        password: process.env.DB_PASSWORD || '',
+        database: process.env.DB_NAME || 'qianxi_chongdong',
+        waitForConnections: true,
+        connectionLimit: 2,
+        connectTimeout: 10000,
+        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: true } : undefined,
+      })
+    }
+
     // 测试连接
     await pool.query('SELECT 1')
     dbMode = 'mysql'
-    console.log('✅ MySQL 数据库已连接')
+    console.log('✅ 数据库已连接（PlanetScale/MySQL）')
 
     // 自动建表（兜底：即使没手动执行 SQL 也能跑）
     try {
@@ -211,7 +242,6 @@ async function initMySQL() {
         await pool.query(alterSql)
         console.log('✅ 兼容迁移:', alterSql)
       } catch (alterErr) {
-        // 忽略 Duplicate column name 错误，其他错误记录日志
         if (!alterErr.message?.includes('Duplicate column')) {
           console.warn('⚠️ 兼容迁移跳过:', alterErr.message)
         }
@@ -221,7 +251,7 @@ async function initMySQL() {
     return pool
   } catch (e) {
     dbMode = 'memory'
-    console.log('⚠️ MySQL 不可用，使用内存存储（数据重启后丢失）')
+    console.log('⚠️ 数据库不可用，使用内存存储（数据重启后丢失）')
     pool = null
     return null
   }

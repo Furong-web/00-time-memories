@@ -54,11 +54,13 @@ CREATE TABLE IF NOT EXISTS future_letters (
 
 -- ============================================================
 -- 4. 用户进度表
+-- 注意：PlanetScale（Vitess）不支持 JSON 列类型，所以使用 TEXT
+-- 实际存储为 JSON.stringify 后的字符串，读取时 JSON.parse
 -- ============================================================
 CREATE TABLE IF NOT EXISTS user_progress (
   user_id        VARCHAR(100) NOT NULL PRIMARY KEY COMMENT '关联 users.username',
   current_level  INT          NOT NULL DEFAULT 1,
-  unlocked_items JSON         NULL     DEFAULT NULL,
+  unlocked_items TEXT         NULL     DEFAULT NULL COMMENT 'JSON 数组字符串，如 ["classroom","mp3"]',
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
