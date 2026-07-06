@@ -14,7 +14,7 @@ export default defineNuxtConfig({
   },
 
   // ===== PWA 支持 =====
-  modules: ['@vite-pwa/nuxt'],
+  modules: [],
 
   pwa: {
     registerType: 'autoUpdate',
