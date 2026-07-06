@@ -69,13 +69,38 @@
       </div>
     </div>
 
-    <!-- 管理员标识（仅管理员可见） -->
-    <div v-if="isAdmin" class="mode-toggle admin-mode">
-      <span class="mode-icon">⚙️</span>
-      <span class="mode-label">管理</span>
-    </div>
+  <!-- 管理员标识（仅管理员可见） -->
+  <div v-if="isAdmin" class="mode-toggle admin-mode">
+    <span class="mode-icon">⚙️</span>
+    <span class="mode-label">管理</span>
+  </div>
 
-    <!-- 数据库状态指示器 -->
+  <!-- ===== 提示按钮（仅非管理员显示） ===== -->
+  <div v-if="!isAdmin && currentScene < 6" class="hint-fab" @click="openHintPanel(currentScene)" title="提示">
+    <span class="hint-fab-icon">💡</span>
+    <span class="hint-fab-count" v-if="hintTokens > 0">{{ hintTokens }}</span>
+  </div>
+
+  <!-- ===== 提示面板 ===== -->
+  <MobileHintPanel
+    :scene-index="hintSceneIndex"
+    :visible="hintPanelVisible"
+    @close="closeHintPanel"
+    @use-hint="triggerHaptic(HAPTIC.LIGHT)"
+  />
+
+  <!-- ===== 触摸反馈波纹 ===== -->
+  <div v-if="touchFeedback" class="touch-feedback"></div>
+
+  <!-- ===== 场景过渡提示 ===== -->
+  <transition name="fade">
+    <div v-if="sceneTransition" class="scene-transition-hint">
+      <div class="transition-icon">{{ sceneTransition.icon }}</div>
+      <div class="transition-text">{{ sceneTransition.text }}</div>
+    </div>
+  </transition>
+
+  <!-- 数据库状态指示器 -->
     <div class="db-status" :title="dbStatusText">
       <span class="db-dot" :class="dbMode"></span>
       <span class="db-label">{{ dbMode === 'mysql' ? 'DB' : '内存' }}</span>
@@ -131,12 +156,19 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useAudioPlayer } from '~/composables/useAudioPlayer'
 import { useAuth } from '~/composables/useAuth'
+import { useAutoSave } from '~/composables/useAutoSave'
+import { useHintSystem } from '~/composables/useHintSystem'
+import { useMobileSettings } from '~/composables/useMobileSettings'
+import { triggerHaptic, HAPTIC } from '~/composables/useTouchControls'
 
 const { isPlaying: showLyric, togglePlay: globalToggle } = useAudioPlayer()
 const { user: authUser, isLoggedIn, isAdmin, logout } = useAuth()
+const { onSceneUnlock, restore } = useAutoSave()
+const { tokens: hintTokens, useHint, getCurrentHint, showHint: hintVisible, addTokens } = useHintSystem()
+const { setupAutoPause } = useMobileSettings()
 
 // ===== 数据库状态 =====
 const showUserMenu = ref(false)
@@ -146,6 +178,34 @@ const dbStatusText = computed(() => {
   if (dbMode.value === 'memory') return '内存存储模式（数据重启后丢失）'
   return '正在检测数据库...'
 })
+
+// ===== 提示面板 =====
+const hintSceneIndex = ref(0)
+const hintPanelVisible = ref(false)
+
+function openHintPanel(sceneIndex) {
+  hintSceneIndex.value = sceneIndex
+  hintPanelVisible.value = true
+}
+
+function closeHintPanel() {
+  hintPanelVisible.value = false
+}
+
+// ===== 触摸反馈 =====
+// 全局触摸操作反馈
+const touchFeedback = ref(false)
+let feedbackTimer = null
+
+function onGlobalTouch() {
+  touchFeedback.value = true
+  clearTimeout(feedbackTimer)
+  feedbackTimer = setTimeout(() => { touchFeedback.value = false }, 300)
+}
+
+// ===== 场景过渡提示 =====
+const sceneTransition = ref(null)
+
 
 
 const checkDbHealth = async () => {
@@ -257,15 +317,16 @@ const saveProgress = async (sceneIndex) => {
 const onComplete = (i) => {
   completed.value[i] = true
   saveProgress(i)
+  triggerHaptic(HAPTIC.SUCCESS)
 }
 
 const onUnlock = (i) => {
-  // 解锁事件：当前场景的谜题被解开
-  if (i > 0 && !completed.value[i - 1]) {
-    // 前一个场景也标记为可访问（用于首次解锁连锁反应）
-  }
+  // 解锁事件：尝试自动存档 + 奖励提示币
   saveProgress(i)
+  onSceneUnlock(i, userId.value, completed.value)
+  addTokens(1) // 解锁奖励 1 个提示币
 }
+
 
 const canGo = (i) => {
   if (testMode.value) return true  // 测试模式：所有页面可点
@@ -300,6 +361,19 @@ onMounted(() => {
   loadProgress()
   checkDbHealth()
   document.addEventListener('click', closeUserMenu)
+
+  // 从自动存档恢复
+  restore(userId.value).then(saved => {
+    if (saved && saved.completed) {
+      completed.value = saved.completed
+    }
+  })
+
+  // 后台自动暂停
+  setupAutoPause(
+    () => { /* 暂停背景音乐等操作由场景自行处理 */ },
+    () => {}
+  )
 })
 
 onUnmounted(() => {
@@ -527,5 +601,111 @@ onUnmounted(() => {
   .user-name-mini{font-size:11px;max-width:60px}
   .user-menu{left:auto;right:0;transform:none;min-width:120px}
   @keyframes menuIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+}
+
+/* ===== 提示按钮（移动端悬浮） ===== */
+.hint-fab {
+  position: fixed;
+  bottom: 100px;
+  right: 16px;
+  z-index: 999;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 215, 0, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.hint-fab:hover {
+  background: rgba(0, 0, 0, 0.7);
+  transform: scale(1.08);
+}
+.hint-fab:active {
+  transform: scale(0.92);
+}
+.hint-fab-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+.hint-fab-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #ffd700;
+  color: #0a0604;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  box-shadow: 0 2px 8px rgba(255, 215, 0, 0.3);
+}
+
+/* ===== 触摸反馈波纹 ===== */
+.touch-feedback {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background: radial-gradient(circle at var(--touch-x, 50%) var(--touch-y, 50%), rgba(255, 215, 0, 0.06) 0%, transparent 70%);
+  animation: touchRipple 0.4s ease-out forwards;
+}
+@keyframes touchRipple {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ===== 场景过渡提示 ===== */
+.scene-transition-hint {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  padding: 12px 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  animation: hintBounce 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.transition-icon { font-size: 24px; }
+.transition-text {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.3);
+  letter-spacing: 1px;
+}
+@keyframes hintBounce {
+  0% { transform: translateX(-50%) scale(0.8); opacity: 0; }
+  100% { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+.fade-enter-from, .fade-leave-to {
+  opacity: 0;
+}
+
+@media(max-width:640px){
+  .hint-fab {
+    bottom: 90px;
+    width: 44px;
+    height: 44px;
+  }
+  .hint-fab-icon { font-size: 18px; }
 }
 </style>

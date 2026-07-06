@@ -44,6 +44,15 @@
                   <span class="play-time">{{ currentTimeDisplay }}</span>
                 </div>
 
+                <!-- 快进快退 -->
+                <div v-if="isPoweredOn && isBootComplete && duration > 0" class="skip-controls">
+                  <button class="skip-btn skip-back" @click="skipTime(-10)">⏪</button>
+                  <span class="skip-label">-10s</span>
+                  <span class="skip-divider">|</span>
+                  <span class="skip-label">+10s</span>
+                  <button class="skip-btn skip-fwd" @click="skipTime(10)">⏩</button>
+                </div>
+
                 <!-- 前奏倒计时 -->
                 <div v-if="showCountdown" class="countdown-overlay">
                   <div class="countdown-dot" :class="{ 'dot-pulse': showCountdown }">
@@ -149,7 +158,8 @@ const emit = defineEmits(['complete', 'unlock'])
 
 // ===== 全局播放器 =====
 const { isPlaying, volume, currentTime: globalTime, currentLyrics, currentSongIndex, currentSong: globalSong,
-        playSongByIndex, togglePlay, updateVolume, formatTime, lyricsData } = useAudioPlayer()
+        playSongByIndex, togglePlay, updateVolume, formatTime, lyricsData,
+        duration, getAudioElement } = useAudioPlayer()
 
 // ===== MP3 专用歌曲范围（index 2-4，不分手的恋爱/玫瑰花的葬礼/稻香） =====
 const MP3_SONGS = [2, 3, 4]  // 不分手的恋爱 / 玫瑰花的葬礼 / 稻香
@@ -175,6 +185,15 @@ const switchMp3Song = (delta) => {
 // ===== MP3 页面歌词 =====
 const hasLyrics = computed(() => !!(currentLyrics.value.curr))
 const mp3Lyrics = computed(() => currentLyrics.value)
+
+// ===== 快进快退 ±10 秒 =====
+const skipTime = (seconds) => {
+  if (!duration.value || duration.value <= 0) return
+  const target = Math.max(0, Math.min(duration.value, globalTime.value + seconds))
+  const audioEl = getAudioElement()
+  if (audioEl) audioEl.currentTime = target
+  if (navigator.vibrate) navigator.vibrate(5)
+}
 
 // ===== 本地 MP3 显示状态 =====
 const mp3Volume = computed({
@@ -349,7 +368,7 @@ const resetPuzzle = () => {
 }
 .puzzle-wrapper {
   width: 100%;
-  max-width: 380px;
+  max-width: 420px;
   background: linear-gradient(145deg, #2a1f16, #1a100a);
   border-radius: 32px;
   padding: 24px 20px 28px;
@@ -389,17 +408,22 @@ const resetPuzzle = () => {
 }
 .mp3-screen {
   background: linear-gradient(180deg, #1a2a1a, #0a1a0a);
-  border-radius: 12px;
-  padding: 12px 14px;
-  min-height: 140px;
+  border-radius: 16px;
+  padding: 16px 18px;
+  min-height: 440px;
+  width: 280px;
+  margin: 0 auto 16px;
   border: 2px solid #444;
-  box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
-  margin-bottom: 16px;
+  box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .screen-content {
   display: flex;
   flex-direction: column;
-  min-height: 110px;
+  min-height: 400px;
+  width: 100%;
 }
 .screen-off-state {
   display: flex;
@@ -425,7 +449,10 @@ const resetPuzzle = () => {
 .screen-on-state {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
 }
 .now-playing { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .song-icon { font-size: 20px; }
@@ -462,6 +489,42 @@ const resetPuzzle = () => {
   text-overflow: ellipsis;
   max-width: 100%;
   letter-spacing: 1px;
+}
+/* ===== 快进快退按钮 ===== */
+.skip-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 4px 0;
+}
+.skip-btn {
+  background: rgba(78, 205, 196, 0.06);
+  border: 1px solid rgba(78, 205, 196, 0.08);
+  color: rgba(78, 205, 196, 0.4);
+  font-size: 16px;
+  width: 36px; height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.skip-btn:hover {
+  background: rgba(78, 205, 196, 0.12);
+  color: #4ecdc4;
+}
+.skip-btn:active { transform: scale(0.9); }
+.skip-label {
+  font-size: 10px;
+  color: rgba(255,255,255,0.05);
+  letter-spacing: 1px;
+}
+.skip-divider {
+  color: rgba(255,255,255,0.03);
+  font-size: 12px;
 }
 .mp3-buttons {
   display: flex;
@@ -592,9 +655,9 @@ const resetPuzzle = () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 12px 0;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 20px 0;
   animation: fadeUp 0.4s ease;
 }
 @keyframes fadeUp {
@@ -602,16 +665,16 @@ const resetPuzzle = () => {
   to { opacity: 1; transform: translateY(0); }
 }
 .countdown-dot {
-  width: 48px; height: 48px;
+  width: 64px; height: 64px;
   border-radius: 50%;
   background: rgba(78, 205, 196, 0.08);
-  border: 2px solid rgba(78, 205, 196, 0.2);
+  border: 2px solid rgba(78, 205, 196, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .countdown-num {
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 700;
   color: #4ecdc4;
   font-family: 'Courier New', monospace;
@@ -621,18 +684,18 @@ const resetPuzzle = () => {
 }
 @keyframes dotPulse {
   from {
-    box-shadow: 0 0 0 0 rgba(78, 205, 196, 0.2), inset 0 0 8px rgba(78, 205, 196, 0.05);
+    box-shadow: 0 0 0 0 rgba(78, 205, 196, 0.25), inset 0 0 10px rgba(78, 205, 196, 0.06);
     transform: scale(1);
   }
   to {
-    box-shadow: 0 0 16px 6px rgba(78, 205, 196, 0.08), inset 0 0 14px rgba(78, 205, 196, 0.08);
+    box-shadow: 0 0 24px 8px rgba(78, 205, 196, 0.1), inset 0 0 18px rgba(78, 205, 196, 0.1);
     transform: scale(1.08);
   }
 }
 .countdown-label {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.06);
-  letter-spacing: 3px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.08);
+  letter-spacing: 4px;
 }
 
 @media (max-width: 480px) {

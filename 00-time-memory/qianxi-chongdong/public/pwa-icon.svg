@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1a120e"/>
+      <stop offset="100%" stop-color="#0a0604"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="40" fill="url(#bg)"/>
+  <!-- 磁带图标 -->
+  <rect x="36" y="56" width="120" height="80" rx="12" fill="none" stroke="#ffd700" stroke-width="3" opacity="0.8"/>
+  <circle cx="80" cy="96" r="22" fill="none" stroke="#ffd700" stroke-width="2.5" opacity="0.6"/>
+  <circle cx="112" cy="96" r="22" fill="none" stroke="#ffd700" stroke-width="2.5" opacity="0.6"/>
+  <circle cx="80" cy="96" r="6" fill="#ffd700" opacity="0.4"/>
+  <circle cx="112" cy="96" r="6" fill="#ffd700" opacity="0.4"/>
+  <text x="96" y="38" text-anchor="middle" font-size="20" font-weight="bold" fill="#ffd700" font-family="sans-serif" opacity="0.5">TM</text>
+</svg>

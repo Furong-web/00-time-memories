@@ -134,8 +134,9 @@ function updateLyric(t) {
     return
   }
   let idx = -1
+  // 歌词提前 1 秒显示（+1 偏移）
   for (let i = lyrics.length - 1; i >= 0; i--) {
-    if (t >= lyrics[i].time) {
+    if (t >= lyrics[i].time - 1) {
       idx = i
       break
     }
