@@ -1,7 +1,9 @@
-# 千禧冲动 — 部署指南 (Vercel + PlanetScale)
+# 千禧冲动 — 部署指南 (Vercel + TiDB Cloud)
 
 > 部署一次后，生成永久公网链接，手机扫码即可完整体验，
 > 电脑完全不需要开机。**永久免费**。
+>
+> TiDB Cloud 是国产数据库（PingCAP 出品），国内可直接访问，MySQL 完全兼容。
 
 ---
 
@@ -9,7 +11,7 @@
 
 - [ ] 一个 **GitHub 账号**（用来托管代码）
 - [ ] 一个 **Vercel 账号**（可以用 GitHub 直接登录）
-- [ ] 一个 **PlanetScale 账号**（免费 MySQL 数据库）
+- [ ] 一个 **TiDB Cloud 账号**（免费 MySQL 数据库）
 
 ---
 
@@ -47,24 +49,35 @@ git push -u origin main
 
 ---
 
-## 第二步：创建 PlanetScale 数据库
+## 第二步：创建 TiDB Cloud 数据库
 
 ### 2.1 注册并创建数据库
 
-1. 打开 https://app.planetscale.com/ 注册
-2. 点击 **Create database**
-3. 名称：`qianxi_chongdong`
-4. 区域选择离你最近的（如 `AWS ap-northeast-1` 东京）
-5. 点击 **Create Database**
+1. 打开 https://tidbcloud.com/ 注册（国内网络可直接访问）
+2. 登录后点击 **Create Cluster**
+3. 选择 **Serverless Tier**（免费）
+4. 填写集群名称：`qianxi-chongdong`
+5. 区域选择离你最近的：**AWS Tokyo**（ap-northeast-1，东京）延迟最低
+6. 点击 **Create**，等待约 1-2 分钟创建完成
 
-### 2.2 获取连接信息
+### 2.2 创建数据库表
 
-1. 在数据库页面，点击 **Connect** 按钮
-2. 在 **Connect with** 下拉选择 **"General"**
-3. 点击 **Create password**，复制显示的密码（⚠️ 只显示一次，请立即保存！）
-4. 复制 **DATABASE_URL**（格式类似：`mysql://xxxxx:xxxxx@aws.connect.psdb.cloud/qianxi_chongdong?sslaccept=strict`）
+创建好集群后，需要先建库。在 TiDB Cloud 的 **Chat2Query** 页面执行：
 
-> 保存好你的 DATABASE_URL，下一步需要用。
+```sql
+CREATE DATABASE IF NOT EXISTS qianxi_chongdong
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_unicode_ci;
+```
+
+### 2.3 获取连接信息
+
+1. 在集群页面，点击 **Connect** 按钮
+2. 在 **Connect With** 中选择 **General**
+3. 点击 **Generate Password** 生成密码
+4. 复制 **Connection String**（格式类似：`mysql://root.xxxxx:password@gateway01.xxxxx.xxx.tidbcloud.com:4000/qianxi_chongdong?ssl={"rejectUnauthorized":true}`）
+
+> ⚠️ **保存好 DATABASE_URL**，下一步需要在 Vercel 中使用。
 
 ---
 
@@ -83,11 +96,11 @@ git push -u origin main
 
 | 名称 | 值 | 说明 |
 |------|-----|------|
-| `DATABASE_URL` | 上一步复制的连接字符串 | **必填**，PlanetScale 数据库连接 |
+| `DATABASE_URL` | 上一步复制的连接字符串 | **必填**，TiDB Cloud 数据库连接 |
 | `JWT_SECRET` | `qianxi-chongdong-jwt-secret-2026` | JWT 加密密钥，建议改复杂 |
 | `ADMIN_USERNAME` | `你的管理员用户名` | 可选，注册此用户名即为管理员 |
 
-> **注意**：Vercel 默认的 Framework Preset 会自动检测为 **Nuxt.js**，不需要手动更改。
+> **注意**：Vercel 会自动检测为 **Nuxt.js** 框架，不需要手动更改。
 
 ### 3.3 部署
 
@@ -96,10 +109,9 @@ git push -u origin main
 3. 点击 **Continue to Dashboard**
 4. 顶部会显示你的网址：`https://qianxi-chongdong.vercel.app`
 
-### 3.4 重新部署（以后代码更新）
+### 3.4 以后更新代码
 
 ```bash
-# 修改代码后，提交并推送即可自动部署
 git add .
 git commit -m "更新了XXX功能"
 git push
@@ -109,56 +121,53 @@ Vercel 会自动检测 GitHub 推送，重新构建部署。
 
 ---
 
-## 第四步：生成永久二维码
+## 第四步：保存永久二维码
 
-部署成功后，你的网址是类似这样的：
+部署成功后，你的网址类似：
 ```
 https://qianxi-chongdong.vercel.app
 ```
 
-### 4.1 生成二维码图片
+### 生成二维码
 
-访问以下网址（替换为你的真实域名）：
+访问以下链接（把 URL 替换成你的域名）：
 
 ```
 https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=https://qianxi-chongdong.vercel.app
 ```
 
-或者用在线工具生成：https://cli.im/
+或者用这个国内可用的二维码工具：https://cli.im/
 
-### 4.2 保存二维码
-
-- 截屏保存到手机相册
-- 打印出来贴在任何地方
-- 分享给朋友
-
-**以后任何时候，任何手机扫这个二维码，就能直接打开项目！**
+**保存到手机相册，以后随时扫码直接玩！**
 
 ---
 
 ## 常见问题
 
-### ❓ 部署后打开页面一直加载/空白？
+### ❓ TiDB Cloud 会休眠吗？
 
-- 首次冷启动可能需要 3-10 秒（Vercel Serverless 特性）
-- 刷新一次即可
+Serverless 模式下无访问时会自动缩零，但再次请求时会在 1-3 秒内自动唤醒。**不影响使用**，只是第一次请求稍慢。
+
+### ❓ Vercel 国内访问慢？
+
+Vercel 在国内可以访问，但速度可能不理想。如果觉得慢，可以：
+- 用 Cloudflare 做反代加速（网上有详细教程）
+- 或者使用腾讯云 EdgeOne 加速（免费额度）
 
 ### ❓ API 报错 "数据库连接失败"？
 
-1. 检查 Vercel Dashboard → Settings → Environment Variables 中 `DATABASE_URL` 是否正确
-2. 确认 PlanetScale 数据库名称是 `qianxi_chongdong`
-3. 在 PlanetScale Dashboard 检查数据库是否处于活跃状态（休眠中需唤醒）
+1. 在 Vercel Dashboard → Settings → Environment Variables 检查 `DATABASE_URL` 是否正确
+2. 确认 TiDB Cloud 中已创建 `qianxi_chongdong` 数据库
+3. 首次冷启动需要额外 1-2 秒，刷新即可
 
-### ❓ PlanetScale 数据库休眠？
+### ❓ 怎么在 TiDB Cloud 查看数据？
 
-PlanetScale 免费版数据库在无访问后会休眠。有以下方式应对：
-- 在 PlanetScale Dashboard 点击 **Wake** 按钮手动唤醒
-- API 第一次调用会自动唤醒（多等几秒）
-- 这是完全正常的，不会影响使用
-
-### ❓ 我想用自定义域名？
-
-在 Vercel Dashboard → Project Settings → Domains 中添加域名（需要有 DNS 管理权限）。
+在 TiDB Cloud 控制台 → **Chat2Query** 页面，可以直接执行 SQL 查询所有数据：
+```sql
+SELECT * FROM time_messages ORDER BY created_at DESC LIMIT 20;
+SELECT * FROM users;
+SELECT * FROM stats;
+```
 
 ### ❓ 如何本地开发？
 
@@ -166,8 +175,7 @@ PlanetScale 免费版数据库在无访问后会休眠。有以下方式应对�
 ```bash
 npm run dev
 ```
-
-本地 MySQL 仍然可以使用独立的 `.env` 文件配置。
+本地 MySQL 仍然使用独立的 `.env` 文件配置。
 
 ---
 
@@ -177,10 +185,8 @@ npm run dev
 |------|------|------|
 | **GitHub** | 免费 | 不限 |
 | **Vercel** | 免费 | 100GB 带宽/月，足够个人项目 |
-| **PlanetScale** | 免费 | 5GB 存储，1 个生产数据库 |
+| **TiDB Cloud** | 免费 | Serverless：5GB 存储 + 5000万次查询/月 |
 | **总计** | **¥0/月** | — |
-
-> 项目使用纯静态页面 + Serverless API，流量消耗极小，免费额度完全够用。
 
 ---
 
@@ -193,7 +199,7 @@ npm run dev
 └──────────────┬──────────────────────┘
                │ HTTPS
 ┌──────────────▼──────────────────────┐
-│          Vercel (CDN)               │
+│          Vercel (全球 CDN)           │
 │  ┌──────────────────────────────┐   │
 │  │  静态资源 (HTML/CSS/JS/MP3)   │   │
 │  │  → 全球 CDN 加速              │   │
@@ -206,7 +212,7 @@ npm run dev
 └─────────────────┼──────────────────┘
                   │ mysql2 (SSL加密)
 ┌─────────────────▼──────────────────┐
-│     PlanetScale (云端 MySQL)        │
+│  TiDB Cloud (云端 MySQL 兼容)       │ 🇨🇳 国内可直接访问
 │  ┌──────────────────────────────┐   │
 │  │  users   ─ 用户账号           │   │
 │  │  time_messages ─ 留言弹幕     │   │
@@ -219,17 +225,4 @@ npm run dev
 
 ---
 
-## 项目已做的适配修改
-
-为了让项目完美运行在 Vercel + PlanetScale，已做以下适配：
-
-| 修改文件 | 改动内容 |
-|----------|---------|
-| `server/utils/db.js` | 支持 `DATABASE_URL` 连接字符串；添加 SSL 加密；`JSON` 列改为 `TEXT`（PlanetScale 兼容） |
-| `nuxt.config.ts` | 添加 Nitro Vercel preset |
-| `.env.vercel` | 新增环境变量模板 |
-| `数据库设计.sql` | `user_progress.unlocked_items` 从 JSON 改为 TEXT |
-
----
-
-**部署完成后，把网址发给我，我帮你生成永久二维码！** 🎉
+**部署完成后告诉我网址，我帮你验证 API 是否正常！** 🎉

@@ -1,8 +1,8 @@
 /**
- * 数据库工具 - 优先 PlanetScale/MySQL，不可用时降级为内存存储
+ * 数据库工具 - 优先 TiDB Cloud / MySQL，不可用时降级为内存存储
  *
  * 连接方式优先级:
- *   1. DATABASE_URL（PlanetScale 连接字符串，推荐）
+ *   1. DATABASE_URL（TiDB Cloud / PlanetScale 连接字符串，推荐）
  *   2. DB_HOST + DB_USER + DB_PASSWORD + DB_NAME（独立配置）
  *   3. 内存存储（开发环境降级）
  */
@@ -121,7 +121,7 @@ function memoryDB() {
 }
 
 // ===== 自动建表 SQL =====
-// 注意：PlanetScale 不支持 JSON 列类型，所以 user_progress.unlocked_items 使用 TEXT
+// 注意：TiDB Cloud / PlanetScale 不支持 JSON 列类型，所以 user_progress.unlocked_items 使用 TEXT
 const MIGRATION_SQL = `
   CREATE TABLE IF NOT EXISTS time_messages (
     id          INT AUTO_INCREMENT PRIMARY KEY,
