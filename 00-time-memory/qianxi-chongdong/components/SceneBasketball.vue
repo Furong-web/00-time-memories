@@ -16,25 +16,14 @@
           <div class="net" :class="{ 'net-sway': netSway }"></div>
         </div>
 
-        <!-- 进球位点 -->
-        <!-- 10个进球位点 ⚪（不透明度0.3，靠近时高亮） -->
-      <div v-for="(spot, i) in spots" :key="i" class="spot-marker"
-        :class="{ 'spot-near': nearestSpot === i && !isShooting }"
-        :style="{ left: spot.x + 'px', bottom: spot.y + 'px' }">
-        <span class="spot-circle">⚪</span>
-      </div>
-
-        <!-- 3D 人物（球员） -->
-        <div class="character-3d">
-          <ClientOnly>
-            <ThreeCharacter />
-            <template #fallback>
-              <div class="char-placeholder">🏃</div>
-            </template>
-          </ClientOnly>
+        <!-- 10个进球位点 ⚪ -->
+        <div v-for="(spot, i) in spots" :key="i" class="spot-marker"
+          :class="{ 'spot-near': nearestSpot === i && !isShooting }"
+          :style="{ left: spot.x + 'px', bottom: spot.y + 'px' }">
+          <span class="spot-circle">⚪</span>
         </div>
 
-        <!-- 篮球 -->
+        <!-- 篮球（可移动） -->
         <div class="ball" :class="{ 'ball-scored': scoredOnce }"
           :style="{ left: ballX + 'px', bottom: ballY + 'px' }">
           <span>🏀</span>
@@ -89,6 +78,7 @@
           <span v-else style="color:#ffd700;">🔥 进了 {{ totalScore }} 球！继续挑战或 <strong>📖 展开信件</strong></span>
         </div>
       </div>
+      <button class="reset-btn" @click="resetPuzzle">⟳ 重置</button>
     </div>
   </div>
 </template>
@@ -98,18 +88,18 @@ import { ref, computed, onMounted } from 'vue'
 
 const emit = defineEmits(['complete', 'unlock', 'goToLetter'])
 
-// ===== 10个进球位点（散落分布在球场各处，best=最佳力度0-1） =====
+// ===== 10个进球位点 =====
 const spots = [
-  { x: 80,  y: 50,  best: 0.4 },  // 左后侧（远距离）
-  { x: 120, y: 70,  best: 0.5 },  // 左侧中距
-  { x: 160, y: 60,  best: 0.5 },  // 左中
-  { x: 190, y: 90,  best: 0.6 },  // 中左
-  { x: 210, y: 120, best: 0.65 }, // 中下
-  { x: 220, y: 160, best: 0.7 },  // 中央
-  { x: 240, y: 110, best: 0.75 }, // 中右
-  { x: 250, y: 80,  best: 0.85 }, // 右中（近筐）
-  { x: 270, y: 95,  best: 0.9 },  // 右侧
-  { x: 160, y: 180, best: 0.55 }, // 左下
+  { x: 80,  y: 50,  best: 0.4 },
+  { x: 120, y: 70,  best: 0.5 },
+  { x: 160, y: 60,  best: 0.5 },
+  { x: 190, y: 90,  best: 0.6 },
+  { x: 210, y: 120, best: 0.65 },
+  { x: 220, y: 160, best: 0.7 },
+  { x: 240, y: 110, best: 0.75 },
+  { x: 250, y: 80,  best: 0.85 },
+  { x: 270, y: 95,  best: 0.9 },
+  { x: 160, y: 180, best: 0.55 },
 ]
 
 // ===== 状态 =====
@@ -253,7 +243,7 @@ onMounted(() => { document.querySelector('.basketball-container')?.focus() })
 
 .court { background: linear-gradient(180deg, #2a4a2a, #1a3a1a); border-radius: 24px; padding: 30px 20px 40px; min-height: 300px; position: relative; margin-bottom: 6px; border: 2px solid rgba(255,255,255,0.02); overflow: hidden; }
 
-.hoop { position: absolute; top: 15px; right: 30px; display: flex; flex-direction: column; align-items: center; }
+.hoop { position: absolute; top: 15px; right: 30px; display: flex; flex-direction: column; align-items: center; z-index: 2; }
 .backboard { width: 80px; height: 50px; background: rgba(255,255,255,0.03); border: 2px solid rgba(255,255,255,0.05); border-radius: 4px; }
 .rim { width: 50px; height: 6px; background: #ff6b6b; border-radius: 4px; margin-top: -2px; box-shadow: 0 2px 10px rgba(255,107,107,0.1); }
 .net { width: 40px; height: 20px; border: 2px solid rgba(255,255,255,0.02); border-top: none; border-radius: 0 0 50% 50%; }
@@ -265,36 +255,15 @@ onMounted(() => { document.querySelector('.basketball-container')?.focus() })
 .spot-circle { font-size: 20px; opacity: 0.3; color: white; transition: all 0.3s; text-shadow: 0 0 10px rgba(255,255,255,0.05); }
 .spot-near .spot-circle { opacity: 0.9; color: #ffd700; text-shadow: 0 0 20px rgba(255,215,0,0.3); transform: scale(1.3); }
 
+/* 篮球 */
 .ball { position: absolute; width: 56px; height: 56px; font-size: 56px; display: flex; align-items: center; justify-content: center; z-index: 5; transition: left 0.08s, bottom 0.08s; cursor: default; user-select: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.4)); transform: translate(-50%, -50%); }
 .ball-scored { opacity: 0.4; }
-
-/* 3D 人物 */
-.character-3d {
-  position: absolute;
-  left: -10px;
-  bottom: -30px;
-  width: 140px;
-  height: 240px;
-  z-index: 4;
-  pointer-events: none;
-  opacity: 0.85;
-  transition: opacity 0.6s;
-}
-.char-placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  font-size: 60px;
-  opacity: 0.2;
-}
 
 /* 飞行中的球 */
 .fly-ball { position: absolute; font-size: 40px; z-index: 6; pointer-events: none; transform: translate(-50%, -50%); transition: none; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.5)); }
 
 /* 结果 */
-.result-text { position: absolute; left: 50%; transform: translateX(-50%); font-size: 28px; font-weight: bold; z-index: 10; white-space: nowrap; animation: popIn .5s cubic-bezier(.34,1.56,.64,1); }
+.result-text { position: absolute; left: 50%; transform: translateX(-50%); font-size: 28px; font-weight: bold; z-index: 10; white-space: nowrap; animation: popIn .5s cubic-bezier(.34,1.56,.64,1); pointer-events: none; }
 .score { top: 25%; color: #ffd700; text-shadow: 0 0 40px rgba(255,215,0,0.3); font-size: 32px; }
 .miss { top: 25%; color: #ff6b6b; text-shadow: 0 0 20px rgba(255,107,107,0.2); }
 @keyframes popIn { 0%{transform:translateX(-50%) scale(0);opacity:0} 100%{transform:translateX(-50%) scale(1);opacity:1} }
