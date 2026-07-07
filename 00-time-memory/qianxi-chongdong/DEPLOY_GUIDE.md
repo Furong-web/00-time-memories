@@ -1,4 +1,4 @@
-# 千禧冲动 — 部署指南 (Vercel + TiDB Cloud)
+# 千禧虫洞 — 部署指南 (Vercel + TiDB Cloud)
 
 > 部署一次后，生成永久公网链接，手机扫码即可完整体验，
 > 电脑完全不需要开机。**永久免费**。
@@ -35,7 +35,7 @@ cd d:\桌面\00-time-memories\00-time-memories\00-time-memory\qianxi-chongdong
 # 初始化 Git
 git init
 git add .
-git commit -m "🎉 初始化：千禧冲动全栈项目"
+git commit -m "🎉 初始化：千禧虫洞全栈项目"
 
 # 关联 GitHub 仓库（替换 YOUR_USERNAME 为你的 GitHub 用户名）
 git remote add origin https://github.com/YOUR_USERNAME/qianxi-chongdong.git

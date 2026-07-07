@@ -218,7 +218,6 @@
         </div>
       </div>
 
-      <button v-if="tapeInserted || isUnlocked" class="reset-btn" @click="resetPuzzle">⟳ 重置</button>
 
       <!-- ===== 底部工具栏：成绩单 + 小红花榜 ===== -->
       <div v-if="tapeInserted" class="bottom-toolbar">

@@ -145,7 +145,6 @@
         </div>
       </div>
 
-      <button class="reset-btn" @click="resetPuzzle">⟳ 重置</button>
     </div>
   </div>
 </template>
@@ -650,6 +649,7 @@ const resetPuzzle = () => {
 }
 .reset-btn:hover { color: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.06); }
 /* ===== 前奏倒计时圆点 ===== */
+/* reset-btn 样式已移至全局（top-left-bar 统一管理） */
 .countdown-overlay {
   display: flex;
   flex-direction: column;

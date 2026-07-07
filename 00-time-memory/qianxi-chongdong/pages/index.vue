@@ -1,12 +1,12 @@
 <template>
   <div class="scene-manager">
     <transition name="scene" mode="out-in">
-      <SceneClassroom v-if="currentScene === 0" key="s0" @complete="onComplete(0)" @unlock="onUnlock(0)" />
-      <second v-else-if="currentScene === 1" key="s1" @complete="onComplete(1)" @unlock="onUnlock(1)" />
-      <ScenePCGame v-else-if="currentScene === 2" key="s2" @complete="onComplete(2)" @unlock="onUnlock(2)" />
-      <SceneMP3 v-else-if="currentScene === 3" key="s3" @complete="onComplete(3)" @unlock="onUnlock(3)" />
-      <SceneBasketball v-else-if="currentScene === 4" key="s4" @complete="onComplete(4)" @unlock="onUnlock(4)" @go-to-letter="goToScene(5)" />
-      <Letter10years v-else-if="currentScene === 5" key="s5" @complete="onComplete(5)" @unlock="onUnlock(5)" @restart="restart" />
+      <SceneClassroom v-if="currentScene === 0" key="s0" ref="sceneRef0" @complete="onComplete(0)" @unlock="onUnlock(0)" />
+      <second v-else-if="currentScene === 1" key="s1" ref="sceneRef1" @complete="onComplete(1)" @unlock="onUnlock(1)" />
+      <ScenePCGame v-else-if="currentScene === 2" key="s2" ref="sceneRef2" @complete="onComplete(2)" @unlock="onUnlock(2)" />
+      <SceneMP3 v-else-if="currentScene === 3" key="s3" ref="sceneRef3" @complete="onComplete(3)" @unlock="onUnlock(3)" />
+      <SceneBasketball v-else-if="currentScene === 4" key="s4" ref="sceneRef4" @complete="onComplete(4)" @unlock="onUnlock(4)" @go-to-letter="goToScene(5)" />
+      <Letter10years v-else-if="currentScene === 5" key="s5" ref="sceneRef5" @complete="onComplete(5)" @unlock="onUnlock(5)" @restart="restart" />
       <!-- 全部完成 -->
       <div v-else key="end" class="ending-screen">
         <div class="ending-content">
@@ -42,10 +42,16 @@
       </div>
     </div>
 
-    <!-- 音乐控制按钮 -->
-    <div v-if="showLyric" class="music-toggle" @click="globalToggle" :title="showLyric ? '暂停背景音乐' : '播放背景音乐'">
-      <span class="mode-icon">{{ showLyric ? '🔊' : '🔇' }}</span>
-      <span class="mode-label">{{ showLyric ? '暂停' : '播放' }}</span>
+    <!-- 音乐控制按钮 + 重置按钮 -->
+    <div class="top-left-bar">
+      <div v-if="showLyric" class="music-toggle" @click="globalToggle" :title="showLyric ? '暂停背景音乐' : '播放背景音乐'">
+        <span class="mode-icon">{{ showLyric ? '🔊' : '🔇' }}</span>
+        <span class="mode-label">{{ showLyric ? '暂停' : '播放' }}</span>
+      </div>
+      <button v-if="currentScene < 6" class="global-reset-btn" @click="resetCurrentScene" title="重置当前场景">
+        <span class="mode-icon">🔄</span>
+        <span class="mode-label">重置</span>
+      </button>
     </div>
 
     <!-- 当前用户 -->
@@ -259,6 +265,53 @@ const TOTAL = 6
 const currentScene = ref(0)
 const completed = ref(Array(TOTAL).fill(false))
 
+// ===== 场景组件引用（用于全局重置） =====
+const sceneRef0 = ref(null)
+const sceneRef1 = ref(null)
+const sceneRef2 = ref(null)
+const sceneRef3 = ref(null)
+const sceneRef4 = ref(null)
+const sceneRef5 = ref(null)
+
+const sceneRefs = computed(() => [
+  sceneRef0.value, sceneRef1.value, sceneRef2.value,
+  sceneRef3.value, sceneRef4.value, sceneRef5.value,
+])
+
+// 各场景的 reset 方法名映射
+const resetMethodMap = [
+  'resetPuzzle',       // 0: SceneClassroom
+  'resetPhonePuzzle',  // 1: second (翻盖手机)
+  'resetPcPuzzle',     // 2: ScenePCGame
+  'resetPuzzle',       // 3: SceneMP3
+  'resetPuzzle',       // 4: SceneBasketball
+  'resetPuzzle',       // 5: Letter10years
+]
+
+const resetCurrentScene = () => {
+  const idx = currentScene.value
+  if (idx >= TOTAL) return
+  const comp = sceneRefs.value[idx]
+  const method = resetMethodMap[idx]
+  if (comp && typeof comp[method] === 'function') {
+    comp[method]()
+    triggerHaptic(HAPTIC.LIGHT)
+  }
+}
+
+// 恢复到刚进入页面的初始状态：回到场景0 + 清除所有完成记录 + 重置场景内交互
+const resetAll = () => {
+  completed.value = Array(TOTAL).fill(false)
+  currentScene.value = 0
+  // 重置回到场景0后的交互状态
+  const comp = sceneRef0.value
+  const method = resetMethodMap[0]
+  if (comp && typeof comp[method] === 'function') {
+    comp[method]()
+  }
+  triggerHaptic(HAPTIC.LIGHT)
+}
+
 // testMode 跟随管理员身份：管理员可自由跳转，其他人强制顺序解锁
 const testMode = computed(() => isAdmin.value)
 
@@ -388,23 +441,24 @@ onUnmounted(() => {
 
 .scene-manager {
   min-height: 100vh;
-  padding-bottom: 100px; /* 为底部导航栏留出空间 */
+  padding-bottom: 60px; /* 为全宽底部导航栏留出空间 */
 }
 
+/* 底部场景引导栏 — 固定在视口最底部 */
 .scene-indicator{
-  position:fixed;
-  bottom:32px;
-  left:50%;
-  transform:translateX(-50%);
-  display:flex;
-  align-items:center;
-  background:rgba(0,0,0,.55);
-  backdrop-filter:blur(16px);
-  padding:10px 20px;
-  border-radius:40px;
-  border:1px solid rgba(255,255,255,.06);
-  z-index:999;
-  box-shadow:0 8px 40px rgba(0,0,0,.5)
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,.65);
+  backdrop-filter: blur(20px);
+  padding: 10px 20px;
+  border-top: 1px solid rgba(255,255,255,.06);
+  z-index: 999;
+  box-shadow: 0 -4px 30px rgba(0,0,0,.4);
 }
 .indicator-item{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:30px;cursor:pointer;transition:all .3s;opacity:.35}
 .indicator-item.active{opacity:1;background:rgba(255,215,0,.08)}
@@ -437,9 +491,18 @@ onUnmounted(() => {
 .replay-btn{background:linear-gradient(135deg,rgba(255,215,0,.08),rgba(255,215,0,.02));border:1px solid rgba(255,215,0,.12);color:#ffd700;padding:12px 40px;border-radius:30px;font-size:16px;cursor:pointer;transition:all .3s;letter-spacing:2px}
 .replay-btn:hover{background:rgba(255,215,0,.12);border-color:rgba(255,215,0,.2);box-shadow:0 4px 30px rgba(255,215,0,.06)}
 
-/* 音乐控制按钮 */
+/* 音乐控制按钮 + 重置按钮容器 */
+.top-left-bar {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .music-toggle{
-  position:fixed;top:16px;left:16px;z-index:1000;
   display:flex;align-items:center;gap:6px;
   background:rgba(0,0,0,.5);backdrop-filter:blur(12px);
   padding:5px 12px;border-radius:20px;
@@ -447,6 +510,30 @@ onUnmounted(() => {
   transition:all .3s;user-select:none
 }
 .music-toggle:hover{background:rgba(0,0,0,.7)}
+
+/* 全局重置按钮 — 与音乐按钮一致的圆角矩形风格（金色） */
+.global-reset-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 215, 0, 0.1);
+  color: rgba(255, 215, 0, 0.45);
+  cursor: pointer;
+  transition: all 0.3s;
+  user-select: none;
+}
+.global-reset-btn:hover {
+  background: rgba(255, 215, 0, 0.08);
+  border-color: rgba(255, 215, 0, 0.25);
+  color: rgba(255, 215, 0, 0.7);
+}
+.global-reset-btn:active {
+  transform: scale(0.94);
+}
 
 /* 用户徽章 */
 .user-badge{
@@ -601,6 +688,18 @@ onUnmounted(() => {
   .user-name-mini{font-size:11px;max-width:60px}
   .user-menu{left:auto;right:0;transform:none;min-width:120px}
   @keyframes menuIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+
+  /* 左上角按钮栏 */
+  .top-left-bar {
+    top: 12px;
+    left: 10px;
+    gap: 6px;
+  }
+  .music-toggle { padding: 4px 10px; }
+  .global-reset-btn { padding: 4px 10px; }
+  .scene-indicator {
+    padding: 8px 14px;
+  }
 }
 
 /* ===== 提示按钮（移动端悬浮） ===== */

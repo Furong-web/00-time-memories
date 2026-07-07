@@ -305,6 +305,16 @@ const reviewAgain = () => {
   emit('restart')
 }
 
+// ===== 重置（恢复到初始读信状态） =====
+const resetPuzzle = () => {
+  stage.value = 'letter'
+  replyText.value = ''
+  savedReplyText.value = ''
+  showFutureGuide.value = false
+  showCelebration.value = false
+  wallOpen.value = false
+}
+
 onMounted(() => {
   loadWallData()
 })

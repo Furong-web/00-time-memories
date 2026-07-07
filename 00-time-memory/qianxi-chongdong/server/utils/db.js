@@ -176,53 +176,93 @@ const MIGRATION_ALTER_SQLS = [
   "ALTER TABLE users ADD COLUMN gender VARCHAR(10) DEFAULT NULL",
 ]
 
-// ===== 初始化 MySQL/PlanetScale 连接 =====
+const DB_CONNECT_TIMEOUT_MS = 5000
+
+// ===== 带超时的 Promise 包装器 =====
+function withTimeout(promise, ms, errMsg) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(errMsg + '(' + ms + 'ms 超时)')), ms)
+    )
+  ])
+}
+
+// ===== 初始化 MySQL/TiDB Cloud 连接 =====
 async function initMySQL() {
   if (pool) return pool
+
   try {
+    // ===== 快速检查：没有数据库配置时直接跳到内存模式 =====
+    const hasDbConfig = process.env.DATABASE_URL ||
+                        (process.env.DB_HOST && process.env.DB_HOST !== 'localhost')
+
+    if (!hasDbConfig) {
+      dbMode = 'memory'
+      console.log('ℹ️ 未检测到数据库配置，使用内存存储模式')
+      return null
+    }
+
     const mysql = await import('mysql2/promise')
     const mod = mysql.default || mysql
 
     const databaseUrl = process.env.DATABASE_URL
     if (databaseUrl) {
-      // ===== 方式 1：使用 DATABASE_URL（PlanetScale 连接字符串） =====
+      // ===== 方式 1：DATABASE_URL（TiDB Cloud / PlanetScale）=====
+      let parsed
       try {
-        const parsed = new URL(databaseUrl)
-        pool = mod.createPool({
-          host: parsed.hostname,
-          port: parseInt(parsed.port) || 3306,
-          user: decodeURIComponent(parsed.username),
-          password: decodeURIComponent(parsed.password),
-          database: parsed.pathname.replace(/^\//, ''),
-          waitForConnections: true,
-          connectionLimit: 2,
-          connectTimeout: 10000,
-          ssl: { rejectUnauthorized: true },
-        })
+        parsed = new URL(databaseUrl)
       } catch (urlErr) {
         throw new Error('DATABASE_URL 格式解析失败: ' + urlErr.message)
       }
-    } else {
-      // ===== 方式 2：使用独立配置 =====
       pool = mod.createPool({
-        host: process.env.DB_HOST || 'localhost',
+        host: parsed.hostname,
+        port: parseInt(parsed.port) || 4000,
+        user: decodeURIComponent(parsed.username),
+        password: decodeURIComponent(parsed.password),
+        database: parsed.pathname.replace(/^\//, '') || 'qianxi_chongdong',
+        waitForConnections: false,   // 不等待可用连接，避免阻塞
+        connectionLimit: 1,         // Vercel Serverless 只需要 1 个连接
+        acquireTimeout: 3000,       // 获取连接超时 3 秒
+        connectTimeout: DB_CONNECT_TIMEOUT_MS,
+        idleTimeout: 10000,         // 空闲连接 10 秒后回收
+        enableKeepAlive: true,      // TCP keep-alive
+        keepAliveInitialDelay: 5000,
+        ssl: { rejectUnauthorized: false },
+      })
+    } else {
+      // ===== 方式 2：独立配置（仅当 DB_HOST 不是 localhost 时）=====
+      const dbHost = process.env.DB_HOST || ''
+      if (!dbHost || dbHost === 'localhost' || dbHost === '127.0.0.1') {
+        dbMode = 'memory'
+        console.log('ℹ️ DB_HOST 为 localhost，跳过 MySQL 连接，使用内存模式')
+        return null
+      }
+      pool = mod.createPool({
+        host: dbHost,
         port: parseInt(process.env.DB_PORT) || 3306,
         user: process.env.DB_USER || 'root',
         password: process.env.DB_PASSWORD || '',
         database: process.env.DB_NAME || 'qianxi_chongdong',
-        waitForConnections: true,
-        connectionLimit: 2,
-        connectTimeout: 10000,
-        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: true } : undefined,
+        waitForConnections: false,
+        connectionLimit: 1,
+        acquireTimeout: 3000,
+        connectTimeout: DB_CONNECT_TIMEOUT_MS,
+        idleTimeout: 10000,
+        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
       })
     }
 
-    // 测试连接
-    await pool.query('SELECT 1')
+    // 测试连接（带超时保护）
+    await withTimeout(
+      pool.query('SELECT 1'),
+      DB_CONNECT_TIMEOUT_MS,
+      '数据库连接测试超时'
+    )
     dbMode = 'mysql'
-    console.log('✅ 数据库已连接（PlanetScale/MySQL）')
+    console.log('✅ 数据库已连接（TiDB Cloud / MySQL）')
 
-    // 自动建表（兜底：即使没手动执行 SQL 也能跑）
+    // 自动建表
     try {
       const statements = MIGRATION_SQL
         .split(';')
@@ -231,27 +271,22 @@ async function initMySQL() {
       for (const stmt of statements) {
         await pool.query(stmt)
       }
-      console.log('✅ 数据库表已就绪（自动迁移完成）')
+      console.log('✅ 数据库表已就绪')
     } catch (migErr) {
-      console.warn('⚠️ 自动建表失败（表可能已存在）:', migErr.message)
+      console.warn('⚠️ 自动建表跳过:', migErr.message)
     }
 
-    // 兼容旧表：尝试添加缺失列（忽略"列已存在"错误）
+    // 兼容旧表
     for (const alterSql of MIGRATION_ALTER_SQLS) {
       try {
         await pool.query(alterSql)
-        console.log('✅ 兼容迁移:', alterSql)
-      } catch (alterErr) {
-        if (!alterErr.message?.includes('Duplicate column')) {
-          console.warn('⚠️ 兼容迁移跳过:', alterErr.message)
-        }
-      }
+      } catch (_) { /* 忽略 */ }
     }
 
     return pool
   } catch (e) {
     dbMode = 'memory'
-    console.log('⚠️ 数据库不可用，使用内存存储（数据重启后丢失）')
+    console.log('⚠️ 数据库不可用，降级为内存存储:', e.message?.slice(0, 80))
     pool = null
     return null
   }

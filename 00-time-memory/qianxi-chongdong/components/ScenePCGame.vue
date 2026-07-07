@@ -157,7 +157,6 @@
         </div>
       </div>
 
-      <button class="reset-btn" @click="resetPcPuzzle">⟳ 重置</button>
     </div>
   </div>
 </template>

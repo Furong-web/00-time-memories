@@ -4,7 +4,7 @@
       <!-- 标题 -->
       <div class="auth-header">
         <div class="auth-icon">💻</div>
-        <h1 class="auth-title">千禧冲动</h1>
+        <h1 class="auth-title">千禧虫洞</h1>
         <p class="auth-sub">登录 · 找回你的青春记忆</p>
       </div>
 

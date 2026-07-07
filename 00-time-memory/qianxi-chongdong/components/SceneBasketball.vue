@@ -89,7 +89,6 @@
           <span v-else style="color:#ffd700;">🔥 进了 {{ totalScore }} 球！继续挑战或 <strong>📖 展开信件</strong></span>
         </div>
       </div>
-      <button class="reset-btn" @click="resetPuzzle">⟳ 重置</button>
     </div>
   </div>
 </template>

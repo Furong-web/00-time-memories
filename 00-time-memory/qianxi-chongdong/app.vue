@@ -4,7 +4,7 @@
     <div v-if="authLoading" class="auth-loading">
       <div class="loading-content">
         <span class="loading-emoji">💻</span>
-        <span class="loading-text">千禧冲动 · 加载中...</span>
+        <span class="loading-text">千禧虫洞 · 加载中...</span>
       </div>
       <div class="loading-progress">
         <div class="loading-bar-track">
@@ -28,7 +28,7 @@
       <div class="pwa-install-content">
         <span class="pwa-install-icon">📻</span>
         <div class="pwa-install-text">
-          <span class="pwa-install-title">千禧冲动</span>
+          <span class="pwa-install-title">千禧虫洞</span>
           <span class="pwa-install-desc">添加到桌面，像 App 一样使用</span>
         </div>
         <button class="pwa-install-btn" @click="installPWA">安装</button>
