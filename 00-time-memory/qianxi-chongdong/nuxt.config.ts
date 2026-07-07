@@ -6,7 +6,7 @@ export default defineNuxtConfig({
   // ===== Zeabur / Node.js 部署模式（SSR） =====
 
   // ===== PWA 支持 =====
-  modules: ['@vite-pwa/nuxt'],
+  modules: [],
 
   pwa: {
     registerType: 'autoUpdate',
