@@ -75,10 +75,10 @@
       </div>
     </div>
 
-  <!-- 管理员标识（仅管理员可见） -->
-  <div v-if="isAdmin" class="mode-toggle admin-mode">
-    <span class="mode-icon">⚙️</span>
-    <span class="mode-label">管理</span>
+  <!-- 管理员测试模式开关 -->
+  <div v-if="isAdmin" class="mode-toggle test-toggle" :class="{ 'test-active': testModeOverride }" @click="testModeOverride = !testModeOverride" :title="testModeOverride ? '测试模式：所有场景自由切换' : '顺序解锁：需一关一关过'">
+    <span class="mode-icon">{{ testModeOverride ? '🔓' : '🔒' }}</span>
+    <span class="mode-label">{{ testModeOverride ? '测试中' : '顺序解锁' }}</span>
   </div>
 
   <!-- ===== 提示按钮（仅非管理员显示） ===== -->
@@ -312,8 +312,10 @@ const resetAll = () => {
   triggerHaptic(HAPTIC.LIGHT)
 }
 
-// testMode 跟随管理员身份：管理员可自由跳转，其他人强制顺序解锁
-const testMode = computed(() => isAdmin.value)
+// 测试模式开关：只有管理员可手动开启，开启后所有场景自由切换
+// 普通用户始终顺序解锁
+const testModeOverride = ref(false)
+const testMode = computed(() => isAdmin.value && testModeOverride.value)
 
 // ===== 用户标识（来自登录认证） =====
 const userId = computed(() => {
@@ -585,8 +587,10 @@ onUnmounted(() => {
   transition:all .3s;user-select:none
 }
 .mode-toggle:hover{background:rgba(0,0,0,.7)}
-.mode-toggle.admin-mode{cursor:default;border-color:rgba(255,215,0,.1)}
-.mode-toggle.admin-mode .mode-label{color:rgba(255,215,0,0.4)}
+.mode-toggle.test-toggle{cursor:pointer;border-color:rgba(255,255,255,.06);transition:all .3s}
+.mode-toggle.test-toggle:hover{background:rgba(0,0,0,.7);border-color:rgba(255,255,255,.1)}
+.mode-toggle.test-active{border-color:rgba(255,215,0,.15)!important;background:rgba(255,215,0,.04)!important}
+.mode-toggle.test-active .mode-label{color:rgba(255,215,0,0.5)}
 .mode-icon{font-size:14px}
 .mode-label{font-size:11px;color:rgba(255,255,255,.5);white-space:nowrap}
 
