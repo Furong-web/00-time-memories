@@ -270,11 +270,13 @@ onUnmounted(() => {
 .pc-puzzle-container {
   width: 100vw;
   min-height: 100vh;
+  box-sizing: border-box;
   background: radial-gradient(ellipse at center, #1a120e 0%, #0a0604 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: clamp(12px, 4vmin, 40px);
+  overflow: auto;
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 .ambient-bg {
@@ -287,8 +289,11 @@ onUnmounted(() => {
   pointer-events: none;
 }
 .puzzle-wrapper {
-  width: 100%;
-  max-width: 420px;
+  width: min(94vw, 62vh, 620px);
+  max-width: 620px;
+  max-height: 96vh;
+  box-sizing: border-box;
+  overflow-y: auto;
   background: linear-gradient(145deg, #2a1f16, #1a100a);
   border-radius: 32px;
   padding: 24px 20px 28px;
@@ -342,7 +347,8 @@ onUnmounted(() => {
 .monitor-screen {
   background: #0a0a0a;
   border-radius: 6px;
-  min-height: 160px;
+  aspect-ratio: 4 / 3;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -351,7 +357,7 @@ onUnmounted(() => {
   overflow: hidden;
 }
 .game-open .monitor-screen {
-  min-height: 360px;
+  aspect-ratio: 4 / 3;
 }
 /* 未开机 */
 .screen-off {
@@ -398,7 +404,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-height: 150px;
+  min-height: 0;
+  flex: 1;
   position: relative;
 }
 
@@ -509,8 +516,8 @@ onUnmounted(() => {
 }
 .game-content-game {
   padding: 0 !important;
-  min-height: 320px;
-  height: 320px;
+  aspect-ratio: 5 / 3;
+  min-height: 0;
   align-items: stretch;
   background: #1a1a2e;
 }
@@ -535,10 +542,10 @@ onUnmounted(() => {
   color: #666;
 }
 .game-window-wide { max-width: 320px; }
-.win-maximized { max-width: 100% !important; width: 95%; }
-.game-window-game { max-width: 360px !important; }
-@media (min-width: 600px) {
-  .game-window-game { max-width: 420px !important; }
+.win-maximized { max-width: 92% !important; width: 92%; }
+.game-window-game { max-width: min(360px, 88%) !important; }
+@media (min-width: 700px) {
+  .game-window-game { max-width: min(440px, 90%) !important; }
 }
 .win-btn {
   background: none; border: none; color: white; font-size: 12px;
