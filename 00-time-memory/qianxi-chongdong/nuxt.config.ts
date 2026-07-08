@@ -42,7 +42,9 @@ export default defineNuxtConfig({
       ],
     },
     workbox: {
-      globPatterns: ['**/*.{js,css,html,ico,png,svg,json}'],
+      globPatterns: ['**/*.{css,ico,png,svg,json,mp3,wav,ogg}'],
+      // 不缓存 .js / .html，避免 Service Worker 缓存旧代码导致页面功能异常
+      // JS 和 HTML 由 registerType: 'autoUpdate' 的 SW 自动更新机制处理
       navigateFallback: '/',
       maximumFileSizeToCacheInBytes: 5000000,
       runtimeCaching: [
