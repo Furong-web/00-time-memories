@@ -3,6 +3,10 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  // ===== Nuxt 4 兼容：保持源码在根目录（app.vue / pages / components 等）=====
+  srcDir: '.',
+
+
   // ===== Zeabur / Node.js 部署模式（SSR） =====
 
   // ===== PWA 支持 =====
