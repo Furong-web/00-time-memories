@@ -9,8 +9,8 @@ export default defineNuxtConfig({
 
   // ===== Zeabur / Node.js 部署模式（SSR） =====
 
-  // ===== PWA 支持 =====
-  modules: [],
+  // ===== PWA 支持（@vite-pwa/nuxt 模块，自动生成 Service Worker 与 manifest）=====
+  modules: ['@vite-pwa/nuxt'],
 
   pwa: {
     registerType: 'autoUpdate',
@@ -91,7 +91,7 @@ export default defineNuxtConfig({
       link: [
         { rel: 'apple-touch-icon', href: '/pwa-icon.svg', sizes: '192x192' },
         { rel: 'icon', type: 'image/svg+xml', href: '/pwa-icon.svg' },
-        { rel: 'manifest', href: '/manifest.json' },
+        // 注意：manifest 由 @vite-pwa/nuxt 模块自动注入，无需手动声明，避免与生成的 manifest 冲突
       ],
     },
   },
