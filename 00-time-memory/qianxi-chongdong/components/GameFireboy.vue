@@ -7,12 +7,34 @@
       <span class="gfb-loading-hint">🔥❄️ 双人合作经典小游戏</span>
     </div>
 
-    <!-- ===== 游戏主体 ===== -->
-    <div class="gfb-game-wrapper" :class="{ 'gfb-expanded': isExpanded }">
+      <!-- ===== 游戏主体 ===== -->
+      <div class="gfb-game-wrapper" :class="{ 'gfb-expanded': isExpanded }" :style="wrapperStyle">
       <!-- 顶部工具栏 -->
       <div class="gfb-toolbar">
         <span class="gfb-toolbar-title">🎮 森林冰火人</span>
         <div class="gfb-toolbar-actions">
+          <button
+            class="gfb-tb-btn gfb-zoom-btn"
+            @click="zoomOut"
+            title="缩小"
+          >
+            -
+          </button>
+          <span class="gfb-zoom-val">{{ zoomLevel }}x</span>
+          <button
+            class="gfb-tb-btn gfb-zoom-btn"
+            @click="zoomIn"
+            title="放大"
+          >
+            +
+          </button>
+          <button
+            class="gfb-tb-btn gfb-zoom-btn"
+            @click="resetZoom"
+            title="重置"
+          >
+            ↔
+          </button>
           <button
             class="gfb-tb-btn"
             @click="toggleExpand"
@@ -55,7 +77,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 
 const emit = defineEmits(['complete', 'expand-change'])
 
@@ -67,6 +89,25 @@ const loading = ref(true)
 const isExpanded = ref(false)
 const showCompleteTip = ref(false)
 const iframeRef = ref(null)
+const zoomLevel = ref(1)
+
+// ===== 缩放样式 =====
+const wrapperStyle = computed(() => {
+  const z = zoomLevel.value
+  if (z === 1) return {}
+  return { '--zoom': z }
+})
+
+// ===== 缩放操作 =====
+const zoomIn = () => {
+  zoomLevel.value = Math.round((Math.min(zoomLevel.value + 0.2, 2.0)) * 10) / 10
+}
+const zoomOut = () => {
+  zoomLevel.value = Math.round((Math.max(zoomLevel.value - 0.2, 0.6)) * 10) / 10
+}
+const resetZoom = () => {
+  zoomLevel.value = 1
+}
 
 // ===== iframe 加载完成 =====
 const onIframeLoad = () => {
@@ -93,6 +134,7 @@ const toggleExpand = () => {
 const onKeyDown = (e) => {
   if (e.key === 'Escape' && isExpanded.value) {
     isExpanded.value = false
+    emit('expand-change', false)
   }
 }
 
@@ -122,11 +164,9 @@ onUnmounted(() => {
   height: 100%;
   flex: 1 1 auto;
   position: relative;
-  overflow: hidden;
+  overflow: auto;
   background: #0a0a0a;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
 }
 
 /* ==================== 加载状态 ==================== */
@@ -172,6 +212,14 @@ onUnmounted(() => {
   position: relative;
   z-index: 1;
   transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  zoom: var(--zoom, 1);
+}
+
+@supports not (zoom: 1) {
+  .gfb-game-wrapper {
+    transform: scale(var(--zoom, 1));
+    transform-origin: 0 0;
+  }
 }
 
 /* ===== 放大状态 ===== */
@@ -189,6 +237,12 @@ onUnmounted(() => {
     0 20px 80px rgba(0, 0, 0, 0.7),
     0 0 120px rgba(78, 205, 196, 0.08);
   animation: expandIn 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@supports not (zoom: 1) {
+  .gfb-expanded {
+    transform: none;
+  }
 }
 
 @keyframes expandIn {
@@ -238,14 +292,15 @@ onUnmounted(() => {
 
 .gfb-toolbar-actions {
   display: flex;
-  gap: 6px;
+  gap: 4px;
+  align-items: center;
 }
 
 .gfb-tb-btn {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.45);
-  padding: 3px 10px;
+  padding: 3px 8px;
   border-radius: 4px;
   font-size: 11px;
   cursor: pointer;
@@ -261,6 +316,22 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.15);
   color: rgba(255, 255, 255, 0.7);
+}
+
+.gfb-zoom-btn {
+  padding: 2px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 24px;
+  justify-content: center;
+}
+
+.gfb-zoom-val {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.3);
+  min-width: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .gfb-tb-done {

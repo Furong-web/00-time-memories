@@ -19,7 +19,7 @@
             <!-- 顶部状态栏 -->
             <div class="status-bar">
               <span>📶 中国移动</span>
-              <span>🔋 9:41</span>
+              <span>🔋 {{ phoneClock }}</span>
             </div>
 
             <!-- ========== 未解锁：显示密码输入 ========== -->
@@ -178,7 +178,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, computed } from 'vue'
+import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { useAudioPlayer } from '~/composables/useAudioPlayer'
 import { useAuth } from '~/composables/useAuth'
 
@@ -234,6 +234,18 @@ const goToPhoto = (idx) => {
   stopPhotoAutoPlay()
   startPhotoAutoPlay()
 }
+
+// ===== 状态栏实时时间（北京时间 UTC+8，与电脑端一致）=====
+const phoneClock = ref('')
+function updatePhoneClock() {
+  const now = new Date()
+  const utcMs = now.getTime() + now.getTimezoneOffset() * 60000
+  const beijing = new Date(utcMs + 8 * 3600000)
+  const h = beijing.getHours()
+  const m = String(beijing.getMinutes()).padStart(2, '0')
+  phoneClock.value = `${h}:${m}`
+}
+let clockTimer = null
 
 // ===== 状态 =====
 const password = ref('')
@@ -381,6 +393,13 @@ onMounted(() => {
   loadApiMessages()
   // 如果大头贴详情已展开，启动轮播
   if (showDetailPhone.value) startPhotoAutoPlay()
+  // 启动手机状态栏实时时钟
+  updatePhoneClock()
+  clockTimer = setInterval(updatePhoneClock, 1000)
+})
+
+onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer)
 })
 
 // ================================================================
