@@ -354,7 +354,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: 0;
   position: relative;
   overflow: hidden;
 }
@@ -406,6 +406,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: 100%;
   min-height: 0;
   flex: 1;
   position: relative;
@@ -415,7 +416,7 @@ onUnmounted(() => {
 .xp-wallpaper {
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
-  border-radius: 4px;
+  border-radius: 0;
   background: url('/images/xp-bliss.png') center / cover no-repeat;
   z-index: 0;
 }
@@ -427,7 +428,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 8px;
+  padding: 12px;
   align-items: flex-start;
 }
 .desktop-icon {
