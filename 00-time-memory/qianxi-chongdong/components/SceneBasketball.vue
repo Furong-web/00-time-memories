@@ -233,6 +233,7 @@ const resetPuzzle = () => {
   isShooting.value = false; flyBall.value.show = false
   clearInterval(chargeTimer); clearTimeout(resultTimer); clearInterval(flyTimer)
 }
+defineExpose({ resetPuzzle })
 
 onMounted(() => { document.querySelector('.basketball-container')?.focus() })
 </script>

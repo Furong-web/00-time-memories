@@ -42,7 +42,7 @@
       </div>
     </div>
 
-    <!-- 音乐控制按钮 + 重置按钮 -->
+    <!-- 音乐控制按钮 + 重置按钮 + 刷新按钮 -->
     <div class="top-left-bar">
       <div v-if="showLyric" class="music-toggle" @click="globalToggle" :title="showLyric ? '暂停背景音乐' : '播放背景音乐'">
         <span class="mode-icon">{{ showLyric ? '🔊' : '🔇' }}</span>
@@ -51,6 +51,10 @@
       <button v-if="currentScene < 6" class="global-reset-btn" @click="resetCurrentScene" title="重置当前场景">
         <span class="mode-icon">🔄</span>
         <span class="mode-label">重置</span>
+      </button>
+      <button class="global-refresh-btn" @click="refreshApp" title="刷新页面（强制刷新整个 PWA 应用）">
+        <span class="mode-icon">⟳</span>
+        <span class="mode-label">刷新</span>
       </button>
     </div>
 
@@ -299,6 +303,12 @@ const resetCurrentScene = () => {
   }
 }
 
+// 刷新整个 PWA 应用（强制重新加载）
+const refreshApp = () => {
+  triggerHaptic(HAPTIC.MEDIUM)
+  window.location.reload()
+}
+
 // 恢复到刚进入页面的初始状态：回到场景0 + 清除所有完成记录 + 重置场景内交互
 const resetAll = () => {
   completed.value = Array(TOTAL).fill(false)
@@ -534,6 +544,31 @@ onUnmounted(() => {
   color: rgba(255, 215, 0, 0.7);
 }
 .global-reset-btn:active {
+  transform: scale(0.94);
+}
+
+/* 全局刷新按钮 — 一致的胶囊风格，蓝色调与重置按钮区分 */
+.global-refresh-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(100, 180, 255, 0.1);
+  color: rgba(100, 180, 255, 0.45);
+  cursor: pointer;
+  transition: all 0.3s;
+  user-select: none;
+  font-family: inherit;
+}
+.global-refresh-btn:hover {
+  background: rgba(100, 180, 255, 0.08);
+  border-color: rgba(100, 180, 255, 0.25);
+  color: rgba(100, 180, 255, 0.7);
+}
+.global-refresh-btn:active {
   transform: scale(0.94);
 }
 

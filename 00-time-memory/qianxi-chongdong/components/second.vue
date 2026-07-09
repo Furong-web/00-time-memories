@@ -396,6 +396,7 @@ const resetPhonePuzzle = () => {
   stopPhotoAutoPlay()
   messages.value.forEach(m => { if (m.isSpecial) m.revealed = false })
 }
+defineExpose({ resetPhonePuzzle })
 </script>
 
 <style scoped>

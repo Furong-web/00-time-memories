@@ -343,6 +343,7 @@ const resetPuzzle = () => {
   showCountdown.value = false
   countdownNum.value = 0
 }
+defineExpose({ resetPuzzle })
 </script>
 
 <style scoped>

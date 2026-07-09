@@ -535,6 +535,7 @@ const resetPuzzle = () => {
   // 同步重置 3D 磁带模型到初始状态
   cassette3dRef.value?.reset3D()
 }
+defineExpose({ resetPuzzle })
 
 // ============================================================
 // 🎵 波形可视化 + 频谱均衡器

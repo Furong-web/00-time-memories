@@ -114,8 +114,8 @@ const createDanmakuItem = (msg) => {
 const startDanmaku = (msgs) => {
   if (!msgs || msgs.length === 0) return
 
-  // 背景模式：12秒一条；全屏模式：8秒一条
-  const INTERVAL = props.mode === 'background' ? 12000 : 8000
+  // 背景模式：5秒一条；全屏模式：8秒一条
+  const INTERVAL = props.mode === 'background' ? 5000 : 8000
 
   const pickRandom = () => msgs[Math.floor(Math.random() * msgs.length)]
 

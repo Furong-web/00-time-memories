@@ -106,16 +106,87 @@
             rows="6"
           ></textarea>
           <button class="send-btn" @click="sendReply">✉️ 封存这封信</button>
+
+          <!-- 查看给过去的回信 -->
+          <button v-if="hasPastReply" class="view-past-btn" @click="togglePastReplyInWrite">
+            {{ showPastReplyInWrite ? '⬆️ 收起给过去的回信' : '📨 查看给过去的回信' }}
+          </button>
+          <div v-if="hasPastReply && showPastReplyInWrite" class="past-reply-in-write">
+            <div class="divider">
+              <span class="divider-line"></span>
+              <span class="divider-icon">📨</span>
+              <span class="divider-line"></span>
+            </div>
+            <div class="letter-card-label">📨 回给十年前自己的信</div>
+            <p class="handwrite reply-handwrite">{{ pastReplyText }}</p>
+            <div class="letter-card-date">—— {{ today }}</div>
+          </div>
+
           <button v-if="showFutureGuide" class="skip-btn write-skip" @click="skipFuture">⏭️ 下次再说</button>
         </div>
 
-        <!-- 已回复的对话 -->
+        <!-- 已回复的对话：展示所有写过的信件（支持增删查改） -->
         <div class="replied-section" v-if="stage === 'replied'">
-          <p class="handwrite reply-handwrite">
-            {{ replyText || '……' }}
-            <br><br>
-            —— {{ today }} 写给十年后的自己
-          </p>
+          <!-- 回信给过去 -->
+          <div class="letter-card" v-if="hasPastReply">
+            <div class="letter-card-label">📨 回给十年前自己的信</div>
+
+            <!-- 展示模式 -->
+            <div v-if="editingType !== 'past'">
+              <p class="handwrite reply-handwrite">{{ pastReplyText }}</p>
+              <div class="letter-card-date">—— {{ today }}</div>
+              <div class="card-actions">
+                <button class="action-btn edit-btn" @click="startEdit('past')">✏️ 编辑</button>
+                <button class="action-btn delete-btn" @click="deleteLetter('past')">🗑️ 删除</button>
+              </div>
+            </div>
+
+            <!-- 编辑模式 -->
+            <div v-else class="edit-mode">
+              <textarea class="edit-textarea" v-model="editText" rows="4" placeholder="修改给十年前自己的信..."></textarea>
+              <div class="edit-actions">
+                <button class="action-btn save-btn" @click="saveEdit">💾 保存</button>
+                <button class="action-btn cancel-btn" @click="cancelEdit">↩ 取消</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 写给未来 -->
+          <div class="letter-card" v-if="hasFutureLetter">
+            <div class="letter-card-label">📮 写给未来十年后的自己</div>
+
+            <!-- 展示模式 -->
+            <div v-if="editingType !== 'future'">
+              <p class="handwrite reply-handwrite">{{ futureLetterText }}</p>
+              <div class="letter-card-date">—— {{ today }}</div>
+              <div class="card-actions">
+                <button class="action-btn edit-btn" @click="startEdit('future')">✏️ 编辑</button>
+                <button class="action-btn delete-btn" @click="deleteLetter('future')">🗑️ 删除</button>
+              </div>
+            </div>
+
+            <!-- 编辑模式 -->
+            <div v-else class="edit-mode">
+              <textarea class="edit-textarea" v-model="editText" rows="4" placeholder="修改给未来十年后的自己的信..."></textarea>
+              <div class="edit-actions">
+                <button class="action-btn save-btn" @click="saveEdit">💾 保存</button>
+                <button class="action-btn cancel-btn" @click="cancelEdit">↩ 取消</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 仅跳过/未写信时显示占位 -->
+          <div v-if="!hasPastReply && !hasFutureLetter" class="letter-card">
+            <p class="handwrite reply-handwrite">{{ replyText || '……' }}</p>
+            <div class="letter-card-date">—— {{ today }}</div>
+          </div>
+
+          <!-- 新增信件按钮（只显示未写的类型） -->
+          <div class="add-letter-actions" v-if="!hasPastReply || !hasFutureLetter">
+            <button v-if="!hasPastReply" class="add-letter-btn" @click="addNewLetter('past')">✍️ 给过去的自己写回信</button>
+            <button v-if="!hasFutureLetter" class="add-letter-btn" @click="addNewLetter('future')">✍️ 给未来的自己写信</button>
+          </div>
+
           <div class="dialog-bubble">
             <span class="dialog-icon">🕯️</span>
             <span class="dialog-text">时光胶囊已封存，2036 年再开启 ✨</span>
@@ -167,10 +238,68 @@ const emit = defineEmits(['complete', 'restart', 'unlock'])
 
 const stage = ref('letter')  // 'letter' | 'reply' | 'write' | 'replied'
 const replyText = ref('')
-const savedReplyText = ref('')  // 回复过去的信内容（方便跳过未来信后恢复）
+const pastReplyText = ref('')   // 写给过去自己的回信内容
+const futureLetterText = ref('') // 写给未来自己的信内容
+const hasPastReply = ref(false)     // 是否已提交回信给过去
+const hasFutureLetter = ref(false)  // 是否已提交写信给未来
 const showFutureGuide = ref(false)  // 是否展示"再写一封未来信"引导
+const showPastReplyInWrite = ref(false)  // 在写未来信时查看给过去的回信
+
+const togglePastReplyInWrite = () => {
+  showPastReplyInWrite.value = !showPastReplyInWrite.value
+}
+
 const showCelebration = ref(false)
 const today = new Date().toISOString().slice(0, 10).replace(/-/g, '.')
+
+// ===== 编辑状态 =====
+const editingType = ref(null)  // 'past' | 'future' | null
+const editText = ref('')
+
+const startEdit = (type) => {
+  editingType.value = type
+  editText.value = type === 'past' ? pastReplyText.value : futureLetterText.value
+}
+const saveEdit = () => {
+  const trimmed = editText.value.trim()
+  if (!trimmed) return
+  if (editingType.value === 'past') {
+    pastReplyText.value = trimmed
+  } else if (editingType.value === 'future') {
+    futureLetterText.value = trimmed
+    replyText.value = trimmed
+  }
+  editingType.value = null
+  editText.value = ''
+}
+const cancelEdit = () => {
+  editingType.value = null
+  editText.value = ''
+}
+const deleteLetter = (type) => {
+  if (type === 'past') {
+    pastReplyText.value = ''
+    hasPastReply.value = false
+  } else if (type === 'future') {
+    futureLetterText.value = ''
+    hasFutureLetter.value = false
+  }
+  // 两封都删完则回到初始状态
+  if (!hasPastReply.value && !hasFutureLetter.value) {
+    stage.value = 'letter'
+    replyText.value = ''
+  }
+}
+
+// ===== 新增信件：从 replied 直接开始写新信 =====
+const addNewLetter = (type) => {
+  if (type === 'past') {
+    stage.value = 'reply'
+  } else if (type === 'future') {
+    showFutureGuide.value = false
+    stage.value = 'write'
+  }
+}
 
 // ===== 弹幕墙状态 =====
 const wallOpen = ref(false)
@@ -248,27 +377,31 @@ const sendReply = async () => {
 
   if (stage.value === 'reply') {
     // 给过去的回信 → 保存后引导写信给未来
-    await saveFutureLetter()
-    savedReplyText.value = replyText.value
+    pastReplyText.value = replyText.value
+    hasPastReply.value = true
+    await saveFutureLetter(replyText.value)
     replyText.value = ''
     showFutureGuide.value = true
     stage.value = 'write'
   } else if (stage.value === 'write') {
     // 写给未来的信 → 保存后完成
-    await saveFutureLetter()
+    futureLetterText.value = replyText.value
+    hasFutureLetter.value = true
+    await saveFutureLetter(replyText.value)
+    replyText.value = futureLetterText.value  // replied 阶段显示用
     stage.value = 'replied'
     emit('unlock')
   }
 }
 
-const saveFutureLetter = async () => {
+const saveFutureLetter = async (content) => {
   try {
     await $fetch('/api/future-letters', {
       method: 'POST',
       body: {
         userName: '00后回忆者',
         targetYear: 10,
-        content: replyText.value.trim()
+        content: content.trim()
       }
     })
     // 刷新弹幕数据
@@ -288,14 +421,14 @@ const closeCelebration = () => {
 }
 
 const skipReply = () => {
+  replyText.value = '……'
   stage.value = 'replied'
   emit('unlock')
-  replyText.value = '……'
 }
 
 // 跳过写信给未来（从 write 模式退出）
 const skipFuture = () => {
-  replyText.value = savedReplyText.value || '……'
+  replyText.value = pastReplyText.value || '……'
   stage.value = 'replied'
   emit('unlock')
 }
@@ -309,11 +442,15 @@ const reviewAgain = () => {
 const resetPuzzle = () => {
   stage.value = 'letter'
   replyText.value = ''
-  savedReplyText.value = ''
+  pastReplyText.value = ''
+  futureLetterText.value = ''
+  hasPastReply.value = false
+  hasFutureLetter.value = false
   showFutureGuide.value = false
   showCelebration.value = false
   wallOpen.value = false
 }
+defineExpose({ resetPuzzle })
 
 onMounted(() => {
   loadWallData()
@@ -498,6 +635,147 @@ onMounted(() => {
   border-color: rgba(160,120,60,0.15);
 }
 
+/* ===== 信件卡片（已回复页展示多条信件） ===== */
+.letter-card {
+  background: rgba(255, 248, 240, 0.25);
+  border: 1px solid rgba(160, 120, 60, 0.08);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  animation: fadeUp 0.5s ease;
+}
+.letter-card-label {
+  font-size: 12px;
+  color: rgba(120, 100, 60, 0.45);
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+  text-align: center;
+  font-weight: 600;
+}
+.letter-card-date {
+  font-size: 11px;
+  color: rgba(100, 80, 50, 0.3);
+  text-align: right;
+  margin-top: 8px;
+  font-style: italic;
+}
+
+/* ===== 卡片操作按钮（增删改） ===== */
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(160, 120, 60, 0.08);
+}
+.action-btn {
+  background: none;
+  border: 1px solid rgba(160, 120, 60, 0.1);
+  border-radius: 20px;
+  padding: 4px 14px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.25s;
+  font-family: inherit;
+  letter-spacing: 1px;
+}
+.action-btn:hover { transform: translateY(-1px); }
+.edit-btn {
+  color: rgba(100, 160, 200, 0.55);
+  border-color: rgba(100, 160, 200, 0.12);
+}
+.edit-btn:hover {
+  background: rgba(100, 160, 200, 0.08);
+  border-color: rgba(100, 160, 200, 0.25);
+  color: rgba(100, 160, 200, 0.8);
+}
+.delete-btn {
+  color: rgba(200, 80, 80, 0.4);
+  border-color: rgba(200, 80, 80, 0.08);
+}
+.delete-btn:hover {
+  background: rgba(200, 80, 80, 0.06);
+  border-color: rgba(200, 80, 80, 0.2);
+  color: rgba(200, 80, 80, 0.7);
+}
+
+/* 编辑模式 */
+.edit-mode {
+  animation: fadeUp 0.3s ease;
+}
+.edit-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(255, 248, 240, 0.5);
+  border: 1px solid rgba(160, 120, 60, 0.15);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-family: 'KaiTi', 'STKaiti', '华文楷体', '楷体', cursive;
+  font-size: 15px;
+  line-height: 1.8;
+  color: #3a2a1a;
+  outline: none;
+  resize: none;
+  transition: border-color 0.3s;
+}
+.edit-textarea:focus {
+  border-color: rgba(160, 120, 60, 0.25);
+  background: rgba(255, 248, 240, 0.7);
+}
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.save-btn {
+  color: rgba(100, 160, 100, 0.55);
+  border-color: rgba(100, 160, 100, 0.12);
+}
+.save-btn:hover {
+  background: rgba(100, 160, 100, 0.08);
+  border-color: rgba(100, 160, 100, 0.25);
+  color: rgba(100, 160, 100, 0.8);
+}
+.cancel-btn {
+  color: rgba(100, 80, 50, 0.3);
+  border-color: rgba(100, 80, 50, 0.08);
+}
+.cancel-btn:hover {
+  background: rgba(100, 80, 50, 0.06);
+  border-color: rgba(100, 80, 50, 0.2);
+  color: rgba(100, 80, 50, 0.55);
+}
+
+/* 新增信件按钮 */
+.add-letter-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.add-letter-btn {
+  display: block;
+  width: 100%;
+  background: rgba(160, 120, 60, 0.06);
+  border: 1px dashed rgba(160, 120, 60, 0.15);
+  border-radius: 12px;
+  padding: 10px 20px;
+  font-size: 13px;
+  color: #5a3a1a;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: inherit;
+  letter-spacing: 1px;
+}
+.add-letter-btn:hover {
+  background: rgba(160, 120, 60, 0.12);
+  border-style: solid;
+  border-color: rgba(160, 120, 60, 0.25);
+  transform: translateY(-1px);
+}
+
 /* ===== 底部 ===== */
 .letter-footer {
   text-align: center; margin-top: 24px;
@@ -634,6 +912,48 @@ onMounted(() => {
   background: rgba(255,215,0,0.12);
   border-color: rgba(255,215,0,0.2);
   box-shadow: 0 4px 30px rgba(255,215,0,0.06);
+}
+
+/* 在写未来信时查看过去回信的按钮 */
+.view-past-btn {
+  display: block; margin: 12px auto 0;
+  background: transparent;
+  border: 1px dashed rgba(160,120,60,0.18);
+  color: rgba(90,58,26,0.55);
+  padding: 8px 24px;
+  border-radius: 30px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: inherit;
+  letter-spacing: 1px;
+}
+.view-past-btn:hover {
+  background: rgba(160,120,60,0.06);
+  border-style: solid;
+  border-color: rgba(160,120,60,0.25);
+  color: #5a3a1a;
+}
+
+/* 在写未来信时展示过去回信的内容 */
+.past-reply-in-write {
+  animation: fadeUp 0.5s ease;
+  margin-top: 8px;
+}
+.past-reply-in-write .letter-card-label {
+  text-align: center;
+  font-size: 12px;
+  color: rgba(120, 100, 60, 0.45);
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.past-reply-in-write .letter-card-date {
+  font-size: 11px;
+  color: rgba(100, 80, 50, 0.3);
+  text-align: right;
+  margin-top: 8px;
+  font-style: italic;
 }
 
 /* ===== 留言墙弹窗 ===== */

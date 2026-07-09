@@ -259,6 +259,8 @@ const resetPcPuzzle = () => {
   clearInterval(bootTimer)
   bootTimer = null
 }
+defineExpose({ resetPcPuzzle })
+
 
 onUnmounted(() => {
   clearInterval(bootTimer)

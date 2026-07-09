@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal enabledelayedexpansion
-title 牵系·重动 - 启动器
+title 千禧·虫洞 - 启动器
 cd /d "%~dp0"
 
 :: 检查依赖，不存在则安装
