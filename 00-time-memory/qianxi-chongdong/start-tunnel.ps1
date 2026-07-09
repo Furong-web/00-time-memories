@@ -12,6 +12,9 @@ if (-not (Test-Path $exe)) {
 # Stop existing instances
 Get-Process -Name cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force
 
+# 清空旧日志，避免脚本读到上一次隧道的旧域名（旧进程已被上面杀掉，旧域名已失效）
+Remove-Item $log -Force -ErrorAction SilentlyContinue
+
 # Start tunnel
 Start-Process -FilePath $exe `
     -ArgumentList "tunnel","--url","http://localhost:3000","--http-host-header","localhost","--protocol","http2","--logfile",$log `
@@ -20,22 +23,16 @@ Start-Process -FilePath $exe `
 Write-Host "Tunnel starting, waiting for URL..." -ForegroundColor Cyan
 Start-Sleep -Seconds 8
 
-# Extract URL from log
+# Extract URL from log (取最新生成的域名，而非最旧的一条)
 $url = $null
 for ($i = 0; $i -lt 10; $i++) {
     if (Test-Path $log) {
-        $content = Get-Content -Path $log -Encoding utf8
-        foreach ($l in $content) {
-            if ($l -match 'trycloudflare\.com') {
-                $found = [regex]::Match($l, 'https://[a-z0-9-]+\.trycloudflare\.com')
-                if ($found.Success) {
-                    $url = $found.Value
-                    break
-                }
-            }
+        $matches = Select-String -Path $log -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' -Encoding utf8 -ErrorAction SilentlyContinue
+        if ($matches) {
+            $url = $matches[-1].Matches[0].Value   # 最后一条 = 本次新建的隧道
+            break
         }
     }
-    if ($url) { break }
     Start-Sleep -Seconds 2
 }
 
