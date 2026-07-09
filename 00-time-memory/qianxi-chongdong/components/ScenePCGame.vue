@@ -50,7 +50,7 @@
               </div>
 
               <!-- 游戏窗口 -->
-              <div v-if="gameLaunched && !winMinimized" class="game-screen-overlay" :class="{ 'overlay-full': winMaximized }">
+              <div v-if="gameLaunched && !winMinimized" class="game-screen-overlay" :class="{ 'overlay-full': winMaximized || gameExpanded }">
                 <div class="game-window" :class="{ 'win-maximized': winMaximized, 'game-window-game': gameLaunched }">
                   <div class="game-titlebar">
                     <span>🎮 森林冰火人 {{ gameLaunched && !resultShown ? '· 游戏中' : resultShown ? '· 已通关 ✓' : '' }}</span>
@@ -62,7 +62,7 @@
                   </div>
                   <div class="game-content game-content-game">
                     <ClientOnly>
-                      <GameFireboy v-if="gameLaunched && !resultShown" @complete="onGameComplete" />
+                      <GameFireboy v-if="gameLaunched && !resultShown" @complete="onGameComplete" @expand-change="v => gameExpanded = v" />
                       <template #fallback>
                         <div class="game-loading">🔄 加载游戏中...</div>
                       </template>
@@ -71,8 +71,8 @@
                 </div>
               </div>
 
-              <!-- XP 任务栏 -->
-              <div class="xp-taskbar">
+              <!-- XP 任务栏（游戏放大时隐藏） -->
+              <div class="xp-taskbar" v-if="!gameExpanded">
                 <div class="start-btn-wrapper">
                   <span class="start-btn" @click.stop="startMenuOpen = !startMenuOpen">🪟 开始</span>
                   <!-- XP 开始菜单 -->
@@ -178,6 +178,7 @@ const xpTime = ref('')
 const startMenuOpen = ref(false)
 const showDetailPc = ref(false)
 const resultShown = ref(false)
+const gameExpanded = ref(false)
 let bootTimer = null
 let gameTimer = null
 let timeTimer = null
@@ -268,6 +269,7 @@ const resetPcPuzzle = () => {
   bootProgress.value = 0
   gameLaunched.value = false
   resultShown.value = false
+  gameExpanded.value = false
   winMinimized.value = false
   winMaximized.value = false
   showDetailPc.value = false
@@ -502,8 +504,8 @@ onUnmounted(() => {
   100% { transform: scale(1); opacity: 1; }
 }
 .game-window {
-  width: 85%;
-  max-width: 280px;
+  width: 92%;
+  max-width: 600px;
   background: #ece9d8;
   border: 2px solid #0055e5;
   border-radius: 8px 8px 0 0;
@@ -535,8 +537,7 @@ onUnmounted(() => {
 }
 .game-content-game {
   padding: 0 !important;
-  aspect-ratio: 5 / 3;
-  min-height: 0;
+  min-height: 300px;
   align-items: stretch;
   background: #1a1a2e;
 }
@@ -575,10 +576,7 @@ onUnmounted(() => {
   border-radius: 0;
   border: none;
 }
-.game-window-game { max-width: min(360px, 88%) !important; }
-@media (min-width: 700px) {
-  .game-window-game { max-width: min(440px, 90%) !important; }
-}
+.game-window-game { max-width: min(560px, 88%) !important; }
 .win-btn {
   background: none; border: none; color: white; font-size: 12px;
   cursor: pointer; padding: 0 4px; opacity: 0.7; font-family: inherit;

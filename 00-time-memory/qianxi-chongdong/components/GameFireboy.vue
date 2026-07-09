@@ -57,7 +57,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 
-const emit = defineEmits(['complete'])
+const emit = defineEmits(['complete', 'expand-change'])
 
 // ===== 游戏地址 =====
 const gameUrl = 'https://luoxiaobin.github.io/fireboy_watergirl_web/'
@@ -76,6 +76,7 @@ const onIframeLoad = () => {
 // ===== 放大 / 还原 =====
 const toggleExpand = () => {
   isExpanded.value = !isExpanded.value
+  emit('expand-change', isExpanded.value)
 
   // 展开后尝试聚焦 iframe，让键盘输入生效
   if (isExpanded.value) {
