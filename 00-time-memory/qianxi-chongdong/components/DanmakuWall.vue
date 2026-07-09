@@ -44,35 +44,33 @@ let timer = null
 const COLORS = ['#ffd700','#e8ba5a','#c4a35a','#d4a76a','#f5d78a','#e0c080','#c8b878','#dcc090','#b8a060']
 const AVATARS = ['💬','📝','💌','⭐','🌸','🎵','💭','✨','🕊️','📮']
 
-// 固定轨道
-const TRACK_COUNT = 10
+// 垂直范围（百分比）
 const TOP_RANGE = [8, 82]
-const STEP = (TOP_RANGE[1] - TOP_RANGE[0]) / TRACK_COUNT
-const trackLastTime = new Array(TRACK_COUNT).fill(0)
+const MIN_GAP = 5  // 最小间距 %
 
-// 获取最空闲轨道
-function getIdleTrack() {
-  const now = Date.now()
-  let best = 0, maxGap = 0
-  for (let i = 0; i < TRACK_COUNT; i++) {
-    const gap = now - trackLastTime[i]
-    if (gap > maxGap) { maxGap = gap; best = i }
+// 获取随机垂直位置（避免与已有飞行弹幕太靠近）
+function getRandomTop() {
+  const [min, max] = TOP_RANGE
+  let attempts = 0
+  while (attempts < 30) {
+    const top = min + Math.random() * (max - min)
+    const tooClose = flyingMessages.value.some(dm => Math.abs(dm.top - top) < MIN_GAP)
+    if (!tooClose) return top
+    attempts++
   }
-  trackLastTime[best] = now
-  return best
+  return min + Math.random() * (max - min)
 }
 
 // 生成单条弹幕
 const createDanmakuItem = (msg) => {
-  const idx = getIdleTrack()
   const text = msg.message || msg.content || ''
-  const baseDuration = props.mode === 'background' ? 18 : 16
+  const baseDuration = props.mode === 'background' ? 12 : 10
   return {
-    key: `dm-${Date.now()}-${idx}`,
+    key: `dm-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     text,
     avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
-    top: TOP_RANGE[0] + idx * STEP + STEP / 2,
-    duration: baseDuration + text.length * 0.15,
+    top: getRandomTop(),
+    duration: baseDuration + text.length * 0.1,
     color: COLORS[Math.floor(Math.random() * COLORS.length)],
   }
 }
@@ -80,10 +78,10 @@ const createDanmakuItem = (msg) => {
 // 启动弹幕
 const startDanmaku = (msgs) => {
   if (!msgs || msgs.length === 0) return
-  const INTERVAL = props.mode === 'background' ? 5000 : 8000
+  const INTERVAL = props.mode === 'background' ? 3000 : 5000
   const pick = () => msgs[Math.floor(Math.random() * msgs.length)]
   const spawn = () => {
-    flyingMessages.value = [...flyingMessages.value, createDanmakuItem(pick())].slice(-15)
+    flyingMessages.value = [...flyingMessages.value, createDanmakuItem(pick())].slice(-20)
   }
   spawn()
   timer = setInterval(spawn, INTERVAL)
@@ -96,7 +94,6 @@ const stopDanmaku = () => {
 watch(() => props.messages, (val) => {
   stopDanmaku()
   flyingMessages.value = []
-  trackLastTime.fill(0)
   if (val?.length) startDanmaku(val)
 }, { immediate: true })
 
