@@ -28,7 +28,7 @@
 
     <div class="scene-indicator" v-if="currentScene < 6">
       <div v-for="(l, i) in labels" :key="i" class="indicator-item"
-        :class="{ active: currentScene===i, done: completed[i], locked: !canGo(i) }"
+        :class="{ active: currentScene===i, done: completed[i], locked: !canGo(i), unlocked: canGo(i) && !completed[i] && currentScene !== i }"
         @click="canGo(i) && goToScene(i)">
         <div class="indicator-dot">
           <span v-if="completed[i]" class="check">✓</span>
@@ -473,6 +473,7 @@ onUnmounted(() => {
   box-shadow: 0 -4px 30px rgba(0,0,0,.4);
 }
 .indicator-item{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:30px;cursor:pointer;transition:all .3s;opacity:.35}
+.indicator-item.unlocked{opacity:.8}
 .indicator-item.active{opacity:1;background:rgba(255,215,0,.08)}
 .indicator-item.done{opacity:.8}
 .indicator-item.done .indicator-dot{border-color:rgba(78,205,196,.5);background:rgba(78,205,196,.06)}

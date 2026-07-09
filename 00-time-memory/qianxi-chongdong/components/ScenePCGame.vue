@@ -50,7 +50,7 @@
               </div>
 
               <!-- 游戏窗口 -->
-              <div v-if="gameLaunched && !winMinimized" class="game-screen-overlay">
+              <div v-if="gameLaunched && !winMinimized" class="game-screen-overlay" :class="{ 'overlay-full': winMaximized }">
                 <div class="game-window" :class="{ 'win-maximized': winMaximized, 'game-window-game': gameLaunched }">
                   <div class="game-titlebar">
                     <span>🎮 森林冰火人 {{ gameLaunched && !resultShown ? '· 游戏中' : resultShown ? '· 已通关 ✓' : '' }}</span>
@@ -174,12 +174,23 @@ const bootProgress = ref(0)
 const gameLaunched = ref(false)
 const winMinimized = ref(false)
 const winMaximized = ref(false)
-const xpTime = ref('9:41')
+const xpTime = ref('')
 const startMenuOpen = ref(false)
 const showDetailPc = ref(false)
 const resultShown = ref(false)
 let bootTimer = null
 let gameTimer = null
+let timeTimer = null
+
+// 实时获取北京时间（UTC+8）
+const updateBeijingTime = () => {
+  const now = new Date()
+  const utcMs = now.getTime() + now.getTimezoneOffset() * 60000
+  const beijing = new Date(utcMs + 8 * 3600000)
+  const h = beijing.getHours()
+  const m = String(beijing.getMinutes()).padStart(2, '0')
+  xpTime.value = `${h}:${m}`
+}
 
 // ===== 开机 =====
 const powerOn = () => {
@@ -244,6 +255,10 @@ onMounted(() => {
   const closeMenu = () => { startMenuOpen.value = false }
   document.addEventListener('click', closeMenu)
   onUnmounted(() => document.removeEventListener('click', closeMenu))
+
+  // 启动北京时间定时器
+  updateBeijingTime()
+  timeTimer = setInterval(updateBeijingTime, 1000)
 })
 
 // ===== 重置 =====
@@ -264,6 +279,7 @@ defineExpose({ resetPcPuzzle })
 
 onUnmounted(() => {
   clearInterval(bootTimer)
+  clearInterval(timeTimer)
 })
 </script>
 
@@ -545,7 +561,20 @@ onUnmounted(() => {
   color: #666;
 }
 .game-window-wide { max-width: 320px; }
-.win-maximized { max-width: 92% !important; width: 92%; }
+.game-screen-overlay.overlay-full {
+  bottom: 0;
+  z-index: 5;
+  background: #0a0a0a;
+  align-items: stretch;
+  justify-content: stretch;
+}
+.win-maximized {
+  max-width: 100% !important;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+}
 .game-window-game { max-width: min(360px, 88%) !important; }
 @media (min-width: 700px) {
   .game-window-game { max-width: min(440px, 90%) !important; }
