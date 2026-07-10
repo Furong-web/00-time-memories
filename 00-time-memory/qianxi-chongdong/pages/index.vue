@@ -477,12 +477,6 @@ const onComplete = (i) => {
   completed.value[i] = true
   saveProgress(i)
   triggerHaptic(HAPTIC.SUCCESS)
-  // 通关后自动切换到下一场景（跳过已通关占位页）
-  if (i + 1 < TOTAL) {
-    setTimeout(() => { currentScene.value = i + 1 }, 800)
-  } else {
-    setTimeout(() => { currentScene.value = TOTAL }, 800)
-  }
 }
 
 const onUnlock = (i) => {
