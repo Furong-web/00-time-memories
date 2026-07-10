@@ -912,7 +912,7 @@ defineExpose({ resetPcPuzzle })
 /* 底部操作栏（通关成功 + 关闭页面） */
 .game-bottom-bar {
   position: absolute;
-  bottom: 8px;
+  bottom: 58px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
