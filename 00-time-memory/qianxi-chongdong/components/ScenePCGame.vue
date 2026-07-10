@@ -51,22 +51,50 @@
 
               <!-- 游戏窗口 -->
               <div v-if="gameLaunched && !winMinimized" class="game-screen-overlay" :class="{ 'overlay-full': winMaximized || gameExpanded }">
-                <div class="game-window" :class="{ 'win-maximized': winMaximized, 'game-window-game': gameLaunched }">
+                <div class="game-window" :class="{ 'win-maximized': winMaximized }">
                   <div class="game-titlebar">
                     <span>🎮 森林冰火人 {{ gameLaunched && !resultShown ? '· 游戏中' : resultShown ? '· 已通关 ✓' : '' }}</span>
                     <span class="win-btns">
+                      <button v-if="gameLaunched && !resultShown" class="win-btn win-done" @click="onGameComplete" title="手动标记通关">✓</button>
                       <button class="win-btn" @click="minimizeWin" title="最小化">—</button>
-                      <button class="win-btn" @click="toggleMaximize" title="最大化">{{ winMaximized ? '❐' : '□' }}</button>
+                      <button class="win-btn" @click="toggleMaximize" title="最大化/还原">{{ winMaximized ? '❐' : '□' }}</button>
                       <button class="win-btn win-close" @click="closeWin" title="关闭">✕</button>
                     </span>
                   </div>
                   <div class="game-content game-content-game">
-                    <ClientOnly>
-                      <GameFireboy v-if="gameLaunched && !resultShown" @complete="onGameComplete" @expand-change="v => gameExpanded = v" />
-                      <template #fallback>
-                        <div class="game-loading">🔄 加载游戏中...</div>
-                      </template>
-                    </ClientOnly>
+                    <!-- 未启动占位 -->
+                    <div v-if="!gameLaunched" class="game-loading-placeholder">
+                      <span>🎮</span>
+                      <span>双击桌面"小游戏.exe"启动</span>
+                    </div>
+                    <!-- 游戏运行中 -->
+                    <template v-else-if="gameLaunched && !resultShown">
+                      <!-- 点击放大遮罩（未放大时覆盖在 iframe 上方） -->
+                      <div v-if="!winMaximized" class="game-click-mask" @click="expandGame">
+                        <div class="game-click-hint">
+                          <span class="click-icon">🔍</span>
+                          <span>点击放大体验游戏</span>
+                        </div>
+                      </div>
+                      <!-- 全屏模式顶部操作栏 -->
+                      <div v-if="winMaximized" class="game-fullscreen-bar">
+                        <span>🎮 森林冰火人 · 游戏中</span>
+                        <button class="game-restore-btn" @click="toggleMaximize">✕ 退出全屏</button>
+                      </div>
+                      <iframe
+                        v-if="gameLaunched && !resultShown"
+                        :src="gameUrl"
+                        class="game-iframe"
+                        frameborder="0"
+                        allowfullscreen
+                        allow="autoplay; fullscreen"
+                      ></iframe>
+                    </template>
+                    <!-- 已通关占位 -->
+                    <div v-else-if="resultShown" class="game-loading-placeholder">
+                      <span>🎉</span>
+                      <span>已通关！</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -163,9 +191,11 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import GameFireboy from './GameFireboy.vue'
 
 const emit = defineEmits(['complete', 'unlock'])
+
+// ===== 外部小游戏 iframe 链接 =====
+const gameUrl = ref('https://luoxiaobin.github.io/fireboy_watergirl_web/')
 
 // ===== 状态 =====
 const isPoweredOn = ref(false)
@@ -234,6 +264,13 @@ const onGameComplete = () => {
 // ===== 窗口控制 =====
 const minimizeWin = () => { winMinimized.value = true }
 const toggleMaximize = () => { winMaximized.value = !winMaximized.value }
+const expandGame = () => {
+  // 点击游戏区域放大到全屏
+  if (!winMaximized.value) {
+    winMaximized.value = true
+    if (navigator.vibrate) navigator.vibrate(10)
+  }
+}
 const closeWin = () => {
   gameLaunched.value = false
   winMinimized.value = false
@@ -498,19 +535,25 @@ onUnmounted(() => {
   justify-content: center;
   z-index: 2;
   animation: fadeInWindow 0.3s ease;
+  pointer-events: none; /* 让点击穿透到内部窗口 */
 }
 @keyframes fadeInWindow {
   0% { transform: scale(0.9); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
 }
 .game-window {
-  width: 92%;
+  width: 96%;
+  height: 94%;
   max-width: 600px;
+  max-height: 100%;
   background: #ece9d8;
   border: 2px solid #0055e5;
   border-radius: 8px 8px 0 0;
   box-shadow: 0 8px 40px rgba(0,0,0,0.6);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
 }
 .game-titlebar {
   background: linear-gradient(90deg, #0055e5, #4a8aff);
@@ -537,10 +580,128 @@ onUnmounted(() => {
 }
 .game-content-game {
   padding: 0 !important;
-  min-height: 300px;
+  flex: 1;
+  min-height: 0;
   align-items: stretch;
-  background: #1a1a2e;
+  background: #0a0a0a;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
 }
+
+/* iframe 小游戏 */
+.game-iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: none;
+  display: block;
+  flex: 1;
+}
+
+/* ===== 点击放大遮罩 ===== */
+.game-click-mask {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 5;
+  background: rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+.game-click-mask:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+.game-click-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 14px;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  letter-spacing: 2px;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  animation: hintPulse 2s ease-in-out infinite;
+  pointer-events: none;
+}
+.click-icon {
+  font-size: 32px;
+  animation: iconBounce 1.5s ease-in-out infinite;
+}
+@keyframes hintPulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+@keyframes iconBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+/* ===== 全屏模式顶部栏 ===== */
+.game-fullscreen-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  z-index: 5;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 18px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  letter-spacing: 1px;
+  animation: slideDown 0.3s ease;
+}
+@keyframes slideDown {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+.game-restore-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.7);
+  padding: 5px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  transition: all 0.2s;
+}
+.game-restore-btn:hover {
+  background: rgba(255, 80, 80, 0.3);
+  border-color: rgba(255, 80, 80, 0.5);
+  color: white;
+}
+
+/* 未启动/通关占位 */
+.game-loading-placeholder {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: rgba(255,255,255,0.15);
+  font-size: 14px;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+.game-loading-placeholder span:first-child { font-size: 36px; }
+
+/* 通关按钮 */
+.win-done {
+  color: #4ecdc4 !important;
+  font-weight: 700;
+}
+.win-done:hover { color: #fff !important; background: rgba(78,205,196,0.2); }
+
 .game-loading {
   width: 100%;
   height: 100%;
@@ -562,9 +723,14 @@ onUnmounted(() => {
   color: #666;
 }
 .game-window-wide { max-width: 320px; }
+/* 最大化 = 真正放大到整个屏幕（覆盖视口，盖住导航栏/顶部按钮） */
 .game-screen-overlay.overlay-full {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   bottom: 0;
-  z-index: 5;
+  z-index: 2000;
   background: #0a0a0a;
   align-items: stretch;
   justify-content: stretch;
@@ -576,7 +742,10 @@ onUnmounted(() => {
   border-radius: 0;
   border: none;
 }
-.game-window-game { max-width: min(560px, 88%) !important; }
+/* 全屏时隐藏 XP 标题栏（使用自定义全屏栏） */
+.win-maximized .game-titlebar { display: none; }
+/* 未最大化时限制游戏窗口最大宽度，最大化时铺满 */
+.game-screen-overlay:not(.overlay-full) .game-window { max-width: min(560px, 96%); }
 .win-btn {
   background: none; border: none; color: white; font-size: 12px;
   cursor: pointer; padding: 0 4px; opacity: 0.7; font-family: inherit;

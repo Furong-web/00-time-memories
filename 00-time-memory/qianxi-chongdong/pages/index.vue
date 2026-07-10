@@ -1,12 +1,14 @@
 <template>
   <div class="scene-manager">
     <transition name="scene" mode="out-in">
-      <SceneClassroom v-if="currentScene === 0" key="s0" ref="sceneRef0" @complete="onComplete(0)" @unlock="onUnlock(0)" />
-      <second v-else-if="currentScene === 1" key="s1" ref="sceneRef1" @complete="onComplete(1)" @unlock="onUnlock(1)" />
-      <ScenePCGame v-else-if="currentScene === 2" key="s2" ref="sceneRef2" @complete="onComplete(2)" @unlock="onUnlock(2)" />
-      <SceneMP3 v-else-if="currentScene === 3" key="s3" ref="sceneRef3" @complete="onComplete(3)" @unlock="onUnlock(3)" />
-      <SceneBasketball v-else-if="currentScene === 4" key="s4" ref="sceneRef4" @complete="onComplete(4)" @unlock="onUnlock(4)" @go-to-letter="goToScene(5)" />
-      <Letter10years v-else-if="currentScene === 5" key="s5" ref="sceneRef5" @complete="onComplete(5)" @unlock="onUnlock(5)" @restart="restart" />
+      <KeepAlive v-if="currentScene < 6" :max="6">
+        <SceneClassroom v-if="currentScene === 0" key="s0" ref="sceneRef0" @complete="onComplete(0)" @unlock="onUnlock(0)" />
+        <second v-else-if="currentScene === 1" key="s1" ref="sceneRef1" @complete="onComplete(1)" @unlock="onUnlock(1)" />
+        <ScenePCGame v-else-if="currentScene === 2" key="s2" ref="sceneRef2" @complete="onComplete(2)" @unlock="onUnlock(2)" />
+        <SceneMP3 v-else-if="currentScene === 3" key="s3" ref="sceneRef3" @complete="onComplete(3)" @unlock="onUnlock(3)" />
+        <SceneBasketball v-else-if="currentScene === 4" key="s4" ref="sceneRef4" @complete="onComplete(4)" @unlock="onUnlock(4)" @go-to-letter="goToScene(5)" />
+        <Letter10years v-else-if="currentScene === 5" key="s5" ref="sceneRef5" @complete="onComplete(5)" @unlock="onUnlock(5)" @restart="restart" />
+      </KeepAlive>
       <!-- 全部完成 -->
       <div v-else key="end" class="ending-screen">
         <div class="ending-content">
@@ -450,7 +452,18 @@ const canGo = (i) => {
 
 const goToScene = (i) => { currentScene.value = i }
 const allDone = computed(() => completed.value.every(Boolean))
-const restart = () => { currentScene.value = 0; completed.value = Array(TOTAL).fill(false) }
+const restart = () => {
+  // 重置所有已缓存的场景状态
+  for (let i = 0; i < TOTAL; i++) {
+    const comp = sceneRefs.value[i]
+    const method = resetMethodMap[i]
+    if (comp && typeof comp[method] === 'function') {
+      comp[method]()
+    }
+  }
+  completed.value = Array(TOTAL).fill(false)
+  currentScene.value = 0
+}
 
 // ===== 退出登录 =====
 const handleLogout = () => {
@@ -530,12 +543,14 @@ onUnmounted(() => {
 .indicator-item.unlocked{opacity:.8}
 .indicator-item.active{opacity:1;background:rgba(255,215,0,.08)}
 .indicator-item.done{opacity:.8}
-.indicator-item.done .indicator-dot{border-color:rgba(78,205,196,.5);background:rgba(78,205,196,.06)}
+.indicator-item.done .indicator-dot{border-color:rgba(78,205,196,.5);background:rgba(78,205,196,.12)}
 .indicator-item.locked{opacity:.2;cursor:default;pointer-events:none}
+.indicator-item.locked .indicator-dot{border-color:rgba(255,255,255,.06);background:rgba(255,255,255,.02)}
+.indicator-item.unlocked .indicator-dot{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.08)}
 .indicator-item:not(.locked):hover{opacity:.9;background:rgba(255,255,255,.04)}
 .check{font-size:13px;font-weight:bold;color:#4ecdc4}
-.indicator-dot{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:12px;transition:all .3s}
-.indicator-item.active .indicator-dot{border-color:#ffd700;background:rgba(255,215,0,.06)}
+.indicator-dot{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-size:12px;transition:all .3s}
+.indicator-item.active .indicator-dot{border-color:#ffd700;background:rgba(255,215,0,.12)}
 .icon{line-height:1}.text{font-size:11px;color:rgba(255,255,255,.5);white-space:nowrap}
 .indicator-item.active .text{color:#ffd700}
 .summary-btn{opacity:.7;margin-left:2px}.summary-btn:hover{opacity:1}

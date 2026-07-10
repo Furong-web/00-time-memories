@@ -107,20 +107,8 @@
           ></textarea>
           <button class="send-btn" @click="sendReply">✉️ 封存这封信</button>
 
-          <!-- 查看给过去的回信 -->
-          <button v-if="hasPastReply" class="view-past-btn" @click="togglePastReplyInWrite">
-            {{ showPastReplyInWrite ? '⬆️ 收起给过去的回信' : '📨 查看给过去的回信' }}
-          </button>
-          <div v-if="hasPastReply && showPastReplyInWrite" class="past-reply-in-write">
-            <div class="divider">
-              <span class="divider-line"></span>
-              <span class="divider-icon">📨</span>
-              <span class="divider-line"></span>
-            </div>
-            <div class="letter-card-label">📨 回给十年前自己的信</div>
-            <p class="handwrite reply-handwrite">{{ pastReplyText }}</p>
-            <div class="letter-card-date">—— {{ today }}</div>
-          </div>
+          <!-- 查看给过去的回信（打开新页面） -->
+          <button v-if="hasPastReply" class="view-past-btn" @click="openReading('past')">📨 查看给过去的回信</button>
 
           <button v-if="showFutureGuide" class="skip-btn write-skip" @click="skipFuture">⏭️ 下次再说</button>
         </div>
@@ -130,48 +118,18 @@
           <!-- 回信给过去 -->
           <div class="letter-card" v-if="hasPastReply">
             <div class="letter-card-label">📨 回给十年前自己的信</div>
-
-            <!-- 展示模式 -->
-            <div v-if="editingType !== 'past'">
-              <p class="handwrite reply-handwrite">{{ pastReplyText }}</p>
-              <div class="letter-card-date">—— {{ today }}</div>
-              <div class="card-actions">
-                <button class="action-btn edit-btn" @click="startEdit('past')">✏️ 编辑</button>
-                <button class="action-btn delete-btn" @click="deleteLetter('past')">🗑️ 删除</button>
-              </div>
-            </div>
-
-            <!-- 编辑模式 -->
-            <div v-else class="edit-mode">
-              <textarea class="edit-textarea" v-model="editText" rows="4" placeholder="修改给十年前自己的信..."></textarea>
-              <div class="edit-actions">
-                <button class="action-btn save-btn" @click="saveEdit">💾 保存</button>
-                <button class="action-btn cancel-btn" @click="cancelEdit">↩ 取消</button>
-              </div>
+            <p class="handwrite reply-handwrite preview-text">{{ previewText(pastReplyText) }}</p>
+            <div class="card-actions">
+              <button class="action-btn view-btn" @click="openReading('past')">📖 查看信件</button>
             </div>
           </div>
 
           <!-- 写给未来 -->
           <div class="letter-card" v-if="hasFutureLetter">
             <div class="letter-card-label">📮 写给未来十年后的自己</div>
-
-            <!-- 展示模式 -->
-            <div v-if="editingType !== 'future'">
-              <p class="handwrite reply-handwrite">{{ futureLetterText }}</p>
-              <div class="letter-card-date">—— {{ today }}</div>
-              <div class="card-actions">
-                <button class="action-btn edit-btn" @click="startEdit('future')">✏️ 编辑</button>
-                <button class="action-btn delete-btn" @click="deleteLetter('future')">🗑️ 删除</button>
-              </div>
-            </div>
-
-            <!-- 编辑模式 -->
-            <div v-else class="edit-mode">
-              <textarea class="edit-textarea" v-model="editText" rows="4" placeholder="修改给未来十年后的自己的信..."></textarea>
-              <div class="edit-actions">
-                <button class="action-btn save-btn" @click="saveEdit">💾 保存</button>
-                <button class="action-btn cancel-btn" @click="cancelEdit">↩ 取消</button>
-              </div>
+            <p class="handwrite reply-handwrite preview-text">{{ previewText(futureLetterText) }}</p>
+            <div class="card-actions">
+              <button class="action-btn view-btn" @click="openReading('future')">📖 查看信件</button>
             </div>
           </div>
 
@@ -227,6 +185,59 @@
         </div>
       </div>
     </div>
+
+    <!-- 信件阅读页（独立新页面，翻书动画） -->
+    <transition name="book-flip">
+    <div v-if="readingType" class="reading-overlay" @click.self="closeReading">
+      <div class="reading-page">
+        <button class="reading-close" @click="closeReading">✕</button>
+
+        <!-- 信封装饰 -->
+        <div class="reading-envelope-flap"></div>
+
+        <div class="reading-paper">
+          <div class="paper-stain s1"></div>
+          <div class="paper-stain s2"></div>
+          <div class="paper-stain s3"></div>
+
+          <div class="letter-section">
+            <div class="letter-stamp">{{ readingType === 'past' ? '📨' : '📮' }}</div>
+            <div class="letter-date">{{ today }}</div>
+
+            <div class="letter-card-label">
+              {{ readingType === 'past' ? '📨 回给十年前自己的信' : '📮 写给未来十年后的自己' }}
+            </div>
+
+            <!-- 编辑模式 -->
+            <div v-if="editingType === readingType" class="edit-mode">
+              <textarea
+                class="edit-textarea"
+                v-model="editText"
+                rows="6"
+                :placeholder="readingType === 'past' ? '修改给十年前自己的信...' : '修改给未来十年后的信...'"
+              ></textarea>
+              <div class="edit-actions">
+                <button class="action-btn save-btn" @click="saveEdit">💾 保存</button>
+                <button class="action-btn cancel-btn" @click="cancelEdit">↩ 取消</button>
+              </div>
+            </div>
+
+            <!-- 展示模式 -->
+            <div v-else>
+              <p class="handwrite reply-handwrite">{{ readingType === 'past' ? pastReplyText : futureLetterText }}</p>
+              <div class="letter-card-date">—— {{ today }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 操作按钮（仅在展示模式显示） -->
+        <div class="reading-actions" v-if="editingType !== readingType">
+          <button class="action-btn edit-btn" @click="startEdit(readingType)">✏️ 编辑</button>
+          <button class="action-btn delete-btn" @click="deleteLetter(readingType)">🗑️ 删除</button>
+        </div>
+      </div>
+    </div>
+    </transition>
   </div>
 </template>
 
@@ -243,10 +254,17 @@ const futureLetterText = ref('') // 写给未来自己的信内容
 const hasPastReply = ref(false)     // 是否已提交回信给过去
 const hasFutureLetter = ref(false)  // 是否已提交写信给未来
 const showFutureGuide = ref(false)  // 是否展示"再写一封未来信"引导
-const showPastReplyInWrite = ref(false)  // 在写未来信时查看给过去的回信
 
-const togglePastReplyInWrite = () => {
-  showPastReplyInWrite.value = !showPastReplyInWrite.value
+// ===== 信件阅读页（独立新页面） =====
+const readingType = ref(null)  // 'past' | 'future' | null
+const openReading = (type) => { readingType.value = type }
+const closeReading = () => { readingType.value = null }
+
+// 卡片预览文本（截断）
+const previewText = (t) => {
+  const s = (t || '').trim()
+  if (s.length <= 40) return s
+  return s.slice(0, 40) + '…'
 }
 
 const showCelebration = ref(false)
@@ -1022,5 +1040,127 @@ onMounted(() => {
 .wall-footer {
   text-align: center; font-size: 10px; color: rgba(255,255,255,0.05);
   padding: 8px; border-top: 1px solid rgba(255,255,255,0.02);
+}
+
+/* ===== 信件阅读页（翻书动画） ===== */
+.reading-overlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  background: rgba(10,6,4,0.9);
+  backdrop-filter: blur(16px);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1200px;
+  overflow: hidden;
+}
+
+.reading-page {
+  width: 100%;
+  max-width: 520px;
+  position: relative;
+  margin: 0 20px;
+}
+
+.reading-close {
+  position: absolute;
+  top: -36px;
+  right: 0;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.3);
+  font-size: 18px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s;
+  z-index: 2;
+}
+.reading-close:hover {
+  background: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.6);
+}
+
+/* 信封装饰 */
+.reading-envelope-flap {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 55%;
+  height: 26px;
+  background: linear-gradient(135deg, #e8dcc8 0%, #d4c8b0 50%, #e8dcc8 100%);
+  border-radius: 4px 4px 0 0;
+  z-index: 3;
+  box-shadow: 0 -2px 12px rgba(0,0,0,0.15);
+  clip-path: polygon(0 100%, 50% 0, 100% 100%);
+}
+
+/* 阅读页信纸（和原来 .paper 样式一致） */
+.reading-paper {
+  background: #f5edd6;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 24px, rgba(180,150,100,0.06) 24px, rgba(180,150,100,0.06) 25px),
+    radial-gradient(ellipse at 20% 30%, rgba(180,140,80,0.04) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 70%, rgba(160,120,60,0.03) 0%, transparent 40%);
+  border-radius: 4px;
+  padding: 40px 36px 32px;
+  position: relative;
+  box-shadow:
+    0 2px 4px rgba(0,0,0,0.06),
+    0 12px 36px rgba(0,0,0,0.12),
+    inset 0 0 60px rgba(160,120,60,0.02);
+  border: 1px solid rgba(180,150,100,0.12);
+  overflow: hidden;
+}
+
+/* 操作按钮 */
+.reading-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* ===== 翻书动画 ===== */
+.book-flip-enter-active {
+  animation: bookFlipIn 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-origin: left center;
+}
+.book-flip-leave-active {
+  animation: bookFlipOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  transform-origin: left center;
+}
+
+@keyframes bookFlipIn {
+  0% {
+    transform: perspective(1200px) rotateY(-85deg);
+    opacity: 0.3;
+  }
+  60% {
+    transform: perspective(1200px) rotateY(-8deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: perspective(1200px) rotateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes bookFlipOut {
+  0% {
+    transform: perspective(1200px) rotateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(1200px) rotateY(85deg);
+    opacity: 0;
+  }
 }
 </style>
