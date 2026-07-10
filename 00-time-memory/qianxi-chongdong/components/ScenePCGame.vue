@@ -56,6 +56,7 @@
                     <span>🎮 森林冰火人 {{ gameLaunched && !resultShown ? '· 游戏中' : resultShown ? '· 已通关 ✓' : '' }}</span>
                     <span class="win-btns">
                       <button v-if="gameLaunched && !resultShown" class="win-btn win-done" @click="onGameComplete" title="手动标记通关">✓</button>
+                      <button class="win-btn" @click="toggleFullscreen" title="全屏/退出">{{ isFullscreen ? '⛶' : '⛶' }}</button>
                       <button class="win-btn" @click="minimizeWin" title="最小化">—</button>
                       <button class="win-btn" @click="toggleMaximize" title="最大化/还原">{{ winMaximized ? '❐' : '□' }}</button>
                       <button class="win-btn win-close" @click="closeWin" title="关闭">✕</button>
@@ -70,7 +71,7 @@
                     <!-- 游戏运行中 -->
                     <template v-else-if="gameLaunched && !resultShown">
                       <!-- 点击放大遮罩（未放大时覆盖在 iframe 上方） -->
-                      <div v-if="!winMaximized" class="game-click-mask" @click="expandGame">
+                      <div v-if="!winMaximized && !iframeLoading && !iframeError" class="game-click-mask" @click="expandGame">
                         <div class="game-click-hint">
                           <span class="click-icon">🔍</span>
                           <span>点击放大体验游戏</span>
@@ -79,15 +80,36 @@
                       <!-- 全屏模式顶部操作栏 -->
                       <div v-if="winMaximized" class="game-fullscreen-bar">
                         <span>🎮 森林冰火人 · 游戏中</span>
-                        <button class="game-restore-btn" @click="toggleMaximize">✕ 退出全屏</button>
+                        <div class="fullscreen-bar-btns">
+                          <button class="game-restore-btn" @click="toggleFullscreen" title="浏览器全屏">{{ isFullscreen ? '⛶ 退出全屏' : '⛶ 全屏' }}</button>
+                          <button class="game-restore-btn" @click="toggleMaximize">✕ 退出全屏</button>
+                        </div>
+                      </div>
+                      <!-- 加载中 -->
+                      <div v-if="iframeLoading && !iframeError" class="game-loading-placeholder">
+                        <span>⏳</span>
+                        <span>正在加载游戏...</span>
+                      </div>
+                      <!-- 加载失败 -->
+                      <div v-if="iframeError" class="game-loading-placeholder game-error">
+                        <span>⚠️</span>
+                        <span>游戏加载失败（连接已重置）</span>
+                        <span class="game-error-url">{{ gameUrl }}</span>
+                        <div class="game-error-actions">
+                          <button class="game-error-btn primary" @click="openGameInNewTab">🔗 在新窗口打开游戏</button>
+                          <button class="game-error-btn" @click="iframeError=false; iframeLoading=true; launchGame()">🔄 重新加载</button>
+                        </div>
                       </div>
                       <iframe
-                        v-if="gameLaunched && !resultShown"
+                        v-show="!iframeLoading && !iframeError"
+                        ref="iframeRef"
                         :src="gameUrl"
                         class="game-iframe"
                         frameborder="0"
                         allowfullscreen
                         allow="autoplay; fullscreen"
+                        @load="onIframeLoad"
+                        @error="onIframeError"
                       ></iframe>
                     </template>
                     <!-- 已通关占位 -->
@@ -197,6 +219,13 @@ const emit = defineEmits(['complete', 'unlock'])
 // ===== 外部小游戏 iframe 链接 =====
 const gameUrl = ref('https://luoxiaobin.github.io/fireboy_watergirl_web/')
 
+// ===== 加载状态 =====
+const iframeLoading = ref(false)
+const iframeError = ref(false)
+const iframeTimer = ref(null)
+const iframeRef = ref(null)
+const isFullscreen = ref(false)
+
 // ===== 状态 =====
 const isPoweredOn = ref(false)
 const isBootComplete = ref(false)
@@ -245,22 +274,6 @@ const powerOn = () => {
   }, 120)
 }
 
-// ===== 启动游戏 =====
-const launchGame = () => {
-  if (!isBootComplete.value || gameLaunched.value) return
-  gameLaunched.value = true
-  resultShown.value = false
-  if (navigator.vibrate) navigator.vibrate([20, 20, 20])
-}
-
-// ===== 游戏通关回调 =====
-const onGameComplete = () => {
-  resultShown.value = true
-  emit('unlock')
-  if (navigator.vibrate) navigator.vibrate([50, 30, 50, 30])
-  setTimeout(() => emit('complete'), 500)
-}
-
 // ===== 窗口控制 =====
 const minimizeWin = () => { winMinimized.value = true }
 const toggleMaximize = () => { winMaximized.value = !winMaximized.value }
@@ -275,6 +288,87 @@ const closeWin = () => {
   gameLaunched.value = false
   winMinimized.value = false
   winMaximized.value = false
+  iframeError.value = false
+  iframeLoading.value = false
+  if (iframeTimer.value) clearTimeout(iframeTimer.value)
+}
+
+// ===== 浏览器全屏（Fullscreen API） =====
+const toggleFullscreen = async () => {
+  const el = iframeRef.value || document.querySelector('.game-screen-overlay')
+  if (!el) return
+  try {
+    if (!document.fullscreenElement) {
+      await el.requestFullscreen()
+      isFullscreen.value = true
+    } else {
+      await document.exitFullscreen()
+      isFullscreen.value = false
+    }
+  } catch (e) {
+    console.warn('全屏失败:', e)
+    // 降级：仅使用 CSS 最大化
+    toggleMaximize()
+  }
+}
+
+// 监听全屏变化
+const onFullscreenChange = () => {
+  isFullscreen.value = !!document.fullscreenElement
+}
+
+// ===== iframe 加载状态管理 =====
+const onIframeLoad = () => {
+  if (iframeTimer.value) clearTimeout(iframeTimer.value)
+  iframeLoading.value = false
+  // 跨域 iframe 无法检测内容，只能通过超时来判断是否真加载成功
+  // 如果 load 触发后短时间内还能访问，说明加载了
+  try {
+    const iframe = iframeRef.value
+    if (iframe && iframe.contentDocument && iframe.contentDocument.body) {
+      const bodyText = iframe.contentDocument.body.innerText || ''
+      if (bodyText.includes('已重置') || bodyText.includes('reset') || bodyText.includes('connection') || bodyText.length < 10) {
+        iframeError.value = true
+      }
+    }
+  } catch (e) {
+    // 跨域，无法访问 contentDocument，忽略
+  }
+}
+
+const onIframeError = () => {
+  iframeLoading.value = false
+  iframeError.value = true
+  if (iframeTimer.value) clearTimeout(iframeTimer.value)
+}
+
+const openGameInNewTab = () => {
+  window.open(gameUrl.value, '_blank')
+}
+
+// ===== 启动游戏 =====
+const launchGame = () => {
+  if (!isBootComplete.value || gameLaunched.value) return
+  gameLaunched.value = true
+  resultShown.value = false
+  iframeError.value = false
+  iframeLoading.value = true
+  // 设置 8 秒超时检测
+  if (iframeTimer.value) clearTimeout(iframeTimer.value)
+  iframeTimer.value = setTimeout(() => {
+    // 超时后标记错误（兜底）
+    iframeLoading.value = false
+    iframeError.value = true
+  }, 8000)
+  if (navigator.vibrate) navigator.vibrate([20, 20, 20])
+}
+
+// ===== 游戏通关回调 =====
+const onGameComplete = () => {
+  resultShown.value = true
+  emit('unlock')
+  if (navigator.vibrate) navigator.vibrate([50, 30, 50, 30])
+  setTimeout(() => emit('complete'), 500)
 }
 
 // ===== 关机 =====
@@ -285,6 +379,9 @@ const shutdown = () => {
   bootProgress.value = 0
   gameLaunched.value = false
   resultShown.value = false
+  iframeError.value = false
+  iframeLoading.value = false
+  if (iframeTimer.value) clearTimeout(iframeTimer.value)
   if (navigator.vibrate) navigator.vibrate([50, 20])
 }
 
@@ -292,11 +389,21 @@ const shutdown = () => {
 onMounted(() => {
   const closeMenu = () => { startMenuOpen.value = false }
   document.addEventListener('click', closeMenu)
-  onUnmounted(() => document.removeEventListener('click', closeMenu))
+
+  // 监听全屏变化
+  document.addEventListener('fullscreenchange', onFullscreenChange)
 
   // 启动北京时间定时器
   updateBeijingTime()
   timeTimer = setInterval(updateBeijingTime, 1000)
+
+  onUnmounted(() => {
+    document.removeEventListener('click', closeMenu)
+    document.removeEventListener('fullscreenchange', onFullscreenChange)
+    clearInterval(bootTimer)
+    clearInterval(timeTimer)
+    if (iframeTimer.value) clearTimeout(iframeTimer.value)
+  })
 })
 
 // ===== 重置 =====
@@ -310,16 +417,13 @@ const resetPcPuzzle = () => {
   winMinimized.value = false
   winMaximized.value = false
   showDetailPc.value = false
+  iframeError.value = false
+  iframeLoading.value = false
+  if (iframeTimer.value) clearTimeout(iframeTimer.value)
   clearInterval(bootTimer)
   bootTimer = null
 }
 defineExpose({ resetPcPuzzle })
-
-
-onUnmounted(() => {
-  clearInterval(bootTimer)
-  clearInterval(timeTimer)
-})
 </script>
 
 <style scoped>
@@ -679,6 +783,11 @@ onUnmounted(() => {
   color: white;
 }
 
+.fullscreen-bar-btns {
+  display: flex;
+  gap: 8px;
+}
+
 /* 未启动/通关占位 */
 .game-loading-placeholder {
   width: 100%;
@@ -694,6 +803,60 @@ onUnmounted(() => {
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 .game-loading-placeholder span:first-child { font-size: 36px; }
+
+/* iframe 加载失败提示 */
+.game-error {
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+}
+.game-error span:first-child { font-size: 40px; }
+.game-error-url {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.15);
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  word-break: break-all;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 4px;
+  font-family: monospace;
+}
+.game-error-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.game-error-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.5);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+.game-error-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.8);
+}
+.game-error-btn.primary {
+  background: rgba(255, 215, 0, 0.08);
+  border-color: rgba(255, 215, 0, 0.2);
+  color: rgba(255, 215, 0, 0.7);
+}
+.game-error-btn.primary:hover {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: rgba(255, 215, 0, 0.4);
+  color: #ffd700;
+}
 
 /* 通关按钮 */
 .win-done {
