@@ -52,7 +52,7 @@
         <span class="mode-icon">🔄</span>
         <span class="mode-label">重置</span>
       </button>
-      <button class="global-refresh-btn" @click="refreshApp" title="刷新页面（强制刷新整个 PWA 应用）">
+      <button v-if="isPwaStandalone" class="global-refresh-btn" @click="refreshApp" title="刷新页面（PWA 应用专用）">
         <span class="mode-icon">⟳</span>
         <span class="mode-label">刷新</span>
       </button>
@@ -189,6 +189,41 @@ const dbStatusText = computed(() => {
   return '正在检测数据库...'
 })
 
+// ===== PWA Standalone 检测（仅 PWA 模式下显示刷新按钮） =====
+const isPwaStandalone = ref(false)
+let pwaWatcherCleanup = null
+
+function checkPwaMode() {
+  // 1. CSS display-mode: standalone / fullscreen（桌面 PWA + Android PWA）
+  if (typeof matchMedia !== 'undefined') {
+    if (matchMedia('(display-mode: standalone)').matches ||
+        matchMedia('(display-mode: fullscreen)').matches) {
+      isPwaStandalone.value = true
+      return
+    }
+  }
+  // 2. iOS Safari "添加到主屏幕"（navigator.standalone）
+  if (typeof navigator !== 'undefined' && navigator.standalone) {
+    isPwaStandalone.value = true
+    return
+  }
+  // 3. 普通浏览器访问 → 不显示
+  isPwaStandalone.value = false
+}
+
+function startPwaModeWatcher() {
+  if (typeof matchMedia === 'undefined') return
+  const standaloneQuery = matchMedia('(display-mode: standalone)')
+  const fullscreenQuery = matchMedia('(display-mode: fullscreen)')
+  const handler = () => checkPwaMode()
+  standaloneQuery.addEventListener('change', handler)
+  fullscreenQuery.addEventListener('change', handler)
+  pwaWatcherCleanup = () => {
+    standaloneQuery.removeEventListener('change', handler)
+    fullscreenQuery.removeEventListener('change', handler)
+  }
+}
+
 // ===== 提示面板 =====
 const hintSceneIndex = ref(0)
 const hintPanelVisible = ref(false)
@@ -303,9 +338,20 @@ const resetCurrentScene = () => {
   }
 }
 
-// 刷新整个 PWA 应用（强制重新加载）
-const refreshApp = () => {
+// 刷新整个 PWA 应用（强制重新加载，刷新前自动保存进度）
+const refreshApp = async () => {
   triggerHaptic(HAPTIC.MEDIUM)
+  // 刷新前保存当前进度到后端
+  try {
+    await $fetch('/api/progress', {
+      method: 'POST',
+      body: {
+        userId: userId.value,
+        level: currentScene.value + 1,
+        unlockedItem: currentScene.value,
+      }
+    })
+  } catch (_) { /* 忽略保存失败 */ }
   window.location.reload()
 }
 
@@ -439,10 +485,15 @@ onMounted(() => {
     () => { /* 暂停背景音乐等操作由场景自行处理 */ },
     () => {}
   )
+
+  // PWA 模式检测（判断是否显示刷新按钮）
+  checkPwaMode()
+  startPwaModeWatcher()
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', closeUserMenu)
+  if (pwaWatcherCleanup) pwaWatcherCleanup()
 })
 </script>
 
@@ -471,6 +522,9 @@ onUnmounted(() => {
   border-top: 1px solid rgba(255,255,255,.06);
   z-index: 999;
   box-shadow: 0 -4px 30px rgba(0,0,0,.4);
+  transform: translateZ(0);          /* 强制 GPU 层，防止被场景 transform 动画影响 fixed 定位 */
+  -webkit-transform: translateZ(0);
+  will-change: transform;
 }
 .indicator-item{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:30px;cursor:pointer;transition:all .3s;opacity:.35}
 .indicator-item.unlocked{opacity:.8}
@@ -716,7 +770,7 @@ onUnmounted(() => {
   .scene-manager {
     padding-bottom: 90px;
   }
-  .scene-indicator{bottom:24px;padding:6px 12px;flex-wrap:nowrap;overflow-x:auto}
+  .scene-indicator{bottom:0;padding:6px 12px;flex-wrap:nowrap;overflow-x:auto}
   .indicator-item{padding:3px 6px}
   .text{display:none}
   .ending-title{font-size:22px}.ending-badge{font-size:56px}

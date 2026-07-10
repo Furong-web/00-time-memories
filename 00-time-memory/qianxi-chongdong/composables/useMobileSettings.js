@@ -179,7 +179,7 @@ export function useMobileSettings() {
       }
     }
 
-    const events = ['touchstart', 'touchmove', 'click', 'scroll']
+    const events = ['touchstart', 'touchmove', 'click', 'scroll', 'mousemove']
     events.forEach(ev => document.addEventListener(ev, onActivity, { passive: true }))
 
     idleTimer = setInterval(checkIdle, 10000)

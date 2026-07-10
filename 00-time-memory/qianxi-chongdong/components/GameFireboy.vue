@@ -53,7 +53,7 @@
         </div>
       </div>
 
-      <!-- iframe -->
+      <!-- iframe   写死的外部游戏链接被绑定到ifram的src上 -->
       <iframe
         ref="iframeRef"
         :src="gameUrl"
@@ -81,7 +81,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 
 const emit = defineEmits(['complete', 'expand-change'])
 
-// ===== 游戏地址 =====
+// ===== 游戏地址 ===== 写死的外部链接
 const gameUrl = 'https://luoxiaobin.github.io/fireboy_watergirl_web/'
 
 // ===== 状态 =====
@@ -349,9 +349,10 @@ onUnmounted(() => {
 .gfb-iframe {
   flex: 1;
   width: 100%;
+  height: 100%;
+  min-height: 0;
   border: none;
   background: #000;
-  min-height: 0;
 }
 
 /* ==================== 通关提示 ==================== */
