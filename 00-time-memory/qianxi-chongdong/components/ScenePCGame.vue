@@ -59,7 +59,7 @@
                       <button class="win-btn" @click="toggleFullscreen" title="全屏/退出">{{ isFullscreen ? '⛶' : '⛶' }}</button>
                       <button class="win-btn" @click="minimizeWin" title="最小化">—</button>
                       <button class="win-btn" @click="toggleMaximize" title="最大化/还原">{{ winMaximized ? '❐' : '□' }}</button>
-                      <button class="win-btn win-close" @click="closeWin" title="关闭">✕</button>
+                      <button class="win-btn win-close" @click="closeWin" title="关闭游戏">✕</button>
                     </span>
                   </div>
                   <div class="game-content game-content-game">
@@ -116,6 +116,15 @@
                         @load="onIframeLoad"
                         @error="onIframeError"
                       ></iframe>
+                      <!-- 底部操作栏 -->
+                      <div class="game-bottom-bar">
+                        <button class="game-action-btn game-win-btn" @click="onGameComplete">
+                          <span>✓</span> 通关成功
+                        </button>
+                        <button class="game-action-btn game-close-btn" @click="closeWin">
+                          <span>✕</span> 关闭页面
+                        </button>
+                      </div>
                     </template>
                     <!-- 已通关占位 -->
                     <div v-else-if="resultShown" class="game-loading-placeholder">
@@ -898,6 +907,65 @@ defineExpose({ resetPcPuzzle })
   background: rgba(255, 215, 0, 0.15);
   border-color: rgba(255, 215, 0, 0.4);
   color: #ffd700;
+}
+
+/* 底部操作栏（通关成功 + 关闭页面） */
+.game-bottom-bar {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  gap: 10px;
+  padding: 8px 16px;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  border-radius: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  animation: slideUpBar 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes slideUpBar {
+  from { transform: translateX(-50%) translateY(20px); opacity: 0; }
+  to { transform: translateX(-50%) translateY(0); opacity: 1; }
+}
+.game-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  border: 1px solid transparent;
+  user-select: none;
+}
+.game-action-btn span {
+  font-size: 14px;
+}
+.game-win-btn {
+  background: rgba(78, 205, 196, 0.12);
+  border-color: rgba(78, 205, 196, 0.2);
+  color: #4ecdc4;
+}
+.game-win-btn:hover {
+  background: rgba(78, 205, 196, 0.2);
+  border-color: rgba(78, 205, 196, 0.35);
+  color: white;
+  box-shadow: 0 4px 20px rgba(78, 205, 196, 0.15);
+}
+.game-close-btn {
+  background: rgba(255, 80, 80, 0.1);
+  border-color: rgba(255, 80, 80, 0.2);
+  color: rgba(255, 107, 107, 0.8);
+}
+.game-close-btn:hover {
+  background: rgba(255, 80, 80, 0.2);
+  border-color: rgba(255, 80, 80, 0.35);
+  color: white;
+  box-shadow: 0 4px 20px rgba(255, 80, 80, 0.15);
 }
 
 /* 通关按钮 */
