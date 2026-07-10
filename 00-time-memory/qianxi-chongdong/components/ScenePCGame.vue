@@ -89,6 +89,10 @@
                       <div v-if="iframeLoading && !iframeError" class="game-loading-placeholder">
                         <span>⏳</span>
                         <span>正在加载游戏...</span>
+                        <span style="font-size:11px;color:rgba(255,255,255,0.08);margin-top:2px">如长时间未响应，可尝试下面方式 ↓</span>
+                        <div class="game-error-actions">
+                          <button class="game-error-btn primary" @click="openGameInNewTab">🔗 在新窗口打开游戏</button>
+                        </div>
                       </div>
                       <!-- 加载失败 -->
                       <div v-if="iframeError" class="game-loading-placeholder game-error">
@@ -97,7 +101,7 @@
                         <span class="game-error-url">{{ gameUrl }}</span>
                         <div class="game-error-actions">
                           <button class="game-error-btn primary" @click="openGameInNewTab">🔗 在新窗口打开游戏</button>
-                          <button class="game-error-btn" @click="iframeError=false; iframeLoading=true; launchGame()">🔄 重新加载</button>
+                          <button class="game-error-btn" @click="retryGame">🔄 重新加载</button>
                         </div>
                       </div>
                       <!-- 悬浮关闭按钮（全屏/最大化时始终可见） -->
@@ -116,8 +120,8 @@
                         @load="onIframeLoad"
                         @error="onIframeError"
                       ></iframe>
-                      <!-- 底部操作栏 -->
-                      <div class="game-bottom-bar">
+                      <!-- 底部操作栏（仅放大/全屏时显示） -->
+                      <div v-if="winMaximized || isFullscreen" class="game-bottom-bar">
                         <button class="game-action-btn game-win-btn" @click="onGameComplete">
                           <span>✓</span> 通关成功
                         </button>
@@ -361,6 +365,25 @@ const openGameInNewTab = () => {
   window.open(gameUrl.value, '_blank')
 }
 
+// 重新加载 iframe（不改 gameLaunched 状态，只重置加载）
+const retryGame = () => {
+  iframeError.value = false
+  iframeLoading.value = true
+  if (iframeTimer.value) clearTimeout(iframeTimer.value)
+  iframeTimer.value = setTimeout(() => {
+    if (iframeLoading.value) {
+      iframeLoading.value = false
+      iframeError.value = true
+    }
+  }, 15000)
+  // 强制重新加载 iframe
+  const iframe = iframeRef.value
+  if (iframe) {
+    iframe.src = ''
+    setTimeout(() => { iframe.src = gameUrl.value }, 200)
+  }
+}
+
 // ===== 启动游戏 =====
 const launchGame = () => {
   if (!isBootComplete.value || gameLaunched.value) return
@@ -368,13 +391,14 @@ const launchGame = () => {
   resultShown.value = false
   iframeError.value = false
   iframeLoading.value = true
-  // 设置 8 秒超时检测
+  // 15 秒兜底超时（网络慢也不会误杀）
   if (iframeTimer.value) clearTimeout(iframeTimer.value)
   iframeTimer.value = setTimeout(() => {
-    // 超时后标记错误（兜底）
-    iframeLoading.value = false
-    iframeError.value = true
-  }, 8000)
+    if (iframeLoading.value) {
+      iframeLoading.value = false
+      iframeError.value = true
+    }
+  }, 15000)
   if (navigator.vibrate) navigator.vibrate([20, 20, 20])
 }
 

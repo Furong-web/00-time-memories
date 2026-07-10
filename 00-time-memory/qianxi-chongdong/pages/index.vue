@@ -31,7 +31,7 @@
     <div class="scene-indicator" v-if="currentScene < 6">
       <div v-for="(l, i) in labels" :key="i" class="indicator-item"
         :class="{ active: currentScene===i, done: completed[i], locked: !canGo(i), unlocked: canGo(i) && !completed[i] && currentScene !== i }"
-        @click="canGo(i) && goToScene(i)">
+        @click="handleSceneClick(i)">
         <div class="indicator-dot">
           <span v-if="completed[i]" class="check">✓</span>
           <span v-else class="icon">{{ l.icon }}</span>
@@ -117,6 +117,13 @@
       <span class="db-dot" :class="dbMode"></span>
       <span class="db-label">{{ dbMode === 'mysql' ? 'DB' : '内存' }}</span>
     </div>
+
+    <!-- 锁定场景提示 Toast -->
+    <Transition name="toast">
+      <div v-if="lockedToast.show" class="locked-toast">
+        {{ lockedToast.text }}
+      </div>
+    </Transition>
 
     <!-- ===== 弹幕墙 + 未来信 ===== -->
     <div class="wall-btn" :class="{ 'wall-btn-disabled': wallOpen }" @click="!wallOpen && toggleWall()">
@@ -470,6 +477,12 @@ const onComplete = (i) => {
   completed.value[i] = true
   saveProgress(i)
   triggerHaptic(HAPTIC.SUCCESS)
+  // 通关后自动切换到下一场景（跳过已通关占位页）
+  if (i + 1 < TOTAL) {
+    setTimeout(() => { currentScene.value = i + 1 }, 800)
+  } else {
+    setTimeout(() => { currentScene.value = TOTAL }, 800)
+  }
 }
 
 const onUnlock = (i) => {
@@ -490,6 +503,30 @@ const canGo = (i) => {
 }
 
 const goToScene = (i) => { currentScene.value = i }
+
+// ===== 点击场景按钮（含锁定提示） =====
+const lockedToast = ref({ show: false, text: '', timer: null })
+
+const showLockedToast = (text) => {
+  if (lockedToast.value.timer) clearTimeout(lockedToast.value.timer)
+  lockedToast.value.show = true
+  lockedToast.value.text = text
+  lockedToast.value.timer = setTimeout(() => {
+    lockedToast.value.show = false
+  }, 2000)
+}
+
+const handleSceneClick = (i) => {
+  if (canGo(i)) {
+    goToScene(i)
+  } else {
+    // 顺序解锁提示
+    const prevLabel = labels[i - 1]?.text || ''
+    showLockedToast(`🔒 先完成「${prevLabel}」才能解锁哦~`)
+    triggerHaptic(HAPTIC.LIGHT)
+  }
+}
+
 const allDone = computed(() => completed.value.every(Boolean))
 const restart = () => {
   // 重置所有已缓存的场景状态
@@ -611,6 +648,34 @@ onUnmounted(() => {
 @keyframes slideIn{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
 .replay-btn{background:linear-gradient(135deg,rgba(255,215,0,.08),rgba(255,215,0,.02));border:1px solid rgba(255,215,0,.12);color:#ffd700;padding:12px 40px;border-radius:30px;font-size:16px;cursor:pointer;transition:all .3s;letter-spacing:2px}
 .replay-btn:hover{background:rgba(255,215,0,.12);border-color:rgba(255,215,0,.2);box-shadow:0 4px 30px rgba(255,215,0,.06)}
+
+/* ===== 锁定场景提示 Toast ===== */
+.locked-toast {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 20px;
+  padding: 10px 24px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 1px;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  white-space: nowrap;
+  animation: toastIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
+@keyframes toastIn {
+  from { transform: translateX(-50%) scale(0.9) translateY(10px); opacity: 0; }
+  to { transform: translateX(-50%) scale(1) translateY(0); opacity: 1; }
+}
+.toast-enter-active { transition: all 0.3s ease; }
+.toast-leave-active { transition: all 0.3s ease; }
+.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateX(-50%) translateY(10px); }
 
 /* 音乐控制按钮 + 重置按钮容器 */
 .top-left-bar {
