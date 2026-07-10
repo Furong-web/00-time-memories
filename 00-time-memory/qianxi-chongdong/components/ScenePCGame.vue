@@ -404,10 +404,11 @@ const launchGame = () => {
 
 // ===== 游戏通关回调 =====
 const onGameComplete = () => {
-  resultShown.value = true
+  // 关闭游戏窗口，回到 XP 桌面，然后触发通关
+  closeWin()
   emit('unlock')
   if (navigator.vibrate) navigator.vibrate([50, 30, 50, 30])
-  setTimeout(() => emit('complete'), 500)
+  setTimeout(() => emit('complete'), 300)
 }
 
 // ===== 关机 =====
