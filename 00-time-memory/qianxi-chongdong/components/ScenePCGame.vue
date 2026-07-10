@@ -70,11 +70,14 @@
                     </div>
                     <!-- 游戏运行中 -->
                     <template v-else-if="gameLaunched && !resultShown">
-                      <!-- 点击放大遮罩（未放大时覆盖在 iframe 上方） -->
-                      <div v-if="!winMaximized && !iframeLoading && !iframeError" class="game-click-mask" @click="expandGame">
-                        <div class="game-click-hint">
-                          <span class="click-icon">🔍</span>
-                          <span>点击放大体验游戏</span>
+                      <!-- 小视图：封面图片（未放大时显示） -->
+                      <div v-if="!winMaximized" class="game-cover-screen">
+                        <img src="/images/fireboy-watergirl.png" alt="森林冰火人" class="game-cover-img" />
+                        <div class="game-cover-overlay" @click="expandGame">
+                          <div class="game-click-hint">
+                            <span class="click-icon">🔍</span>
+                            <span>点击放大体验游戏</span>
+                          </div>
                         </div>
                       </div>
                       <!-- 全屏模式顶部操作栏 -->
@@ -85,8 +88,8 @@
                           <button class="game-restore-btn" @click="toggleMaximize">✕ 退出全屏</button>
                         </div>
                       </div>
-                      <!-- 加载中 -->
-                      <div v-if="iframeLoading && !iframeError" class="game-loading-placeholder">
+                      <!-- 放大后：加载中 -->
+                      <div v-if="winMaximized && iframeLoading && !iframeError" class="game-loading-placeholder">
                         <span>⏳</span>
                         <span>正在加载游戏...</span>
                         <span style="font-size:11px;color:rgba(255,255,255,0.08);margin-top:2px">如长时间未响应，可尝试下面方式 ↓</span>
@@ -94,8 +97,8 @@
                           <button class="game-error-btn primary" @click="openGameInNewTab">🔗 在新窗口打开游戏</button>
                         </div>
                       </div>
-                      <!-- 加载失败 -->
-                      <div v-if="iframeError" class="game-loading-placeholder game-error">
+                      <!-- 放大后：加载失败 -->
+                      <div v-if="winMaximized && iframeError" class="game-loading-placeholder game-error">
                         <span>⚠️</span>
                         <span>游戏加载失败（连接已重置）</span>
                         <span class="game-error-url">{{ gameUrl }}</span>
@@ -110,7 +113,7 @@
                       </div>
 
                       <iframe
-                        v-show="!iframeLoading && !iframeError"
+                        v-show="winMaximized && !iframeLoading && !iframeError"
                         ref="iframeRef"
                         :src="gameUrl"
                         class="game-iframe"
@@ -195,8 +198,8 @@
         </div>
       </div>
 
-      <!-- ===== 宝藏（结果页才显示） ===== -->
-      <div v-if="gameLaunched" class="treasure-reveal-pc">
+      <!-- ===== 宝藏（通关后才显示） ===== -->
+      <div v-if="gameCompleted" class="treasure-reveal-pc">
         <div class="treasure-card">
           <span class="treasure-emoji">🎮</span>
           <div class="treasure-info">
@@ -249,6 +252,7 @@ const isPoweredOn = ref(false)
 const isBootComplete = ref(false)
 const bootProgress = ref(0)
 const gameLaunched = ref(false)
+const gameCompleted = ref(false)
 const winMinimized = ref(false)
 const winMaximized = ref(false)
 const xpTime = ref('')
@@ -388,6 +392,7 @@ const retryGame = () => {
 const launchGame = () => {
   if (!isBootComplete.value || gameLaunched.value) return
   gameLaunched.value = true
+  gameCompleted.value = false
   resultShown.value = false
   iframeError.value = false
   iframeLoading.value = true
@@ -404,8 +409,9 @@ const launchGame = () => {
 
 // ===== 游戏通关回调 =====
 const onGameComplete = () => {
-  // 关闭游戏窗口，回到 XP 桌面，然后触发通关
+  // 关闭游戏窗口，回到 XP 桌面，标记通关完成
   closeWin()
+  gameCompleted.value = true
   emit('unlock')
   if (navigator.vibrate) navigator.vibrate([50, 30, 50, 30])
   setTimeout(() => emit('complete'), 300)
@@ -418,6 +424,7 @@ const shutdown = () => {
   isBootComplete.value = false
   bootProgress.value = 0
   gameLaunched.value = false
+  gameCompleted.value = false
   resultShown.value = false
   iframeError.value = false
   iframeLoading.value = false
@@ -452,6 +459,7 @@ const resetPcPuzzle = () => {
   isBootComplete.value = false
   bootProgress.value = 0
   gameLaunched.value = false
+  gameCompleted.value = false
   resultShown.value = false
   gameExpanded.value = false
   winMinimized.value = false
@@ -862,6 +870,38 @@ defineExpose({ resetPcPuzzle })
 @keyframes floatBtnIn {
   from { transform: scale(0); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
+}
+
+/* ===== 游戏封面（小视图） ===== */
+.game-cover-screen {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.game-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+.game-cover-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 4;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+.game-cover-overlay:hover {
+  background: rgba(0, 0, 0, 0.1);
 }
 
 /* 未启动/通关占位 */
