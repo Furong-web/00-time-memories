@@ -42,6 +42,21 @@
             </div>
           </div>
         </div>
+        <!-- 留言输入框 -->
+        <div v-if="wallTab === 'msg'" class="wall-input-row">
+          <input
+            v-model="msgInput"
+            class="wall-input"
+            placeholder="写下你的 00 后回忆..."
+            maxlength="120"
+            @keyup.enter="sendMessage"
+          />
+          <button
+            class="wall-send-btn"
+            :disabled="!msgInput.trim() || msgSending"
+            @click="sendMessage"
+          >{{ msgSending ? '...' : '发送' }}</button>
+        </div>
         <div class="wall-footer">{{ wallMessages.length }} 条留言 · {{ wallLetters.length }} 封信</div>
       </div>
     </div>
@@ -325,6 +340,30 @@ const wallTab = ref('msg')
 const wallMessages = ref([])
 const wallLetters = ref([])
 const danmakuMessages = ref([])
+const msgInput = ref('')
+const msgSending = ref(false)
+
+const sendMessage = async () => {
+  const text = msgInput.value.trim()
+  if (!text || msgSending.value) return
+  msgSending.value = true
+  try {
+    await $fetch('/api/messages', {
+      method: 'POST',
+      body: { userName: '00后回忆者', message: text }
+    })
+    msgInput.value = ''
+    // 刷新留言并推入弹幕
+    const msgRes = await $fetch('/api/messages')
+    wallMessages.value = msgRes.data || []
+    // 把最新留言也加入弹幕滚动
+    danmakuMessages.value = msgRes.data || []
+  } catch (e) {
+    console.warn('发送留言失败:', e.message)
+  } finally {
+    msgSending.value = false
+  }
+}
 
 // ===== 00 后怀旧弹幕短语池（API 无数据时轮播） =====
 const FALLBACK_DANMAKU = [
@@ -1041,6 +1080,15 @@ onMounted(() => {
   text-align: center; font-size: 10px; color: rgba(255,255,255,0.05);
   padding: 8px; border-top: 1px solid rgba(255,255,255,0.02);
 }
+
+/* 留言输入行 */
+.wall-input-row { display: flex; gap: 8px; padding: 8px 16px 12px; border-top: 1px solid rgba(255,255,255,0.03); }
+.wall-input { flex: 1; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 8px 14px; color: rgba(255,255,255,0.6); font-size: 13px; outline: none; transition: all .3s; font-family: inherit; }
+.wall-input:focus { border-color: rgba(255,215,0,0.2); background: rgba(255,255,255,0.06); }
+.wall-input::placeholder { color: rgba(255,255,255,0.1); }
+.wall-send-btn { background: rgba(255,215,0,0.08); border: 1px solid rgba(255,215,0,0.15); color: #ffd700; padding: 8px 16px; border-radius: 20px; font-size: 13px; cursor: pointer; transition: all .3s; font-family: inherit; white-space: nowrap; }
+.wall-send-btn:hover:not(:disabled) { background: rgba(255,215,0,0.15); border-color: rgba(255,215,0,0.3); }
+.wall-send-btn:disabled { opacity: .3; cursor: not-allowed; }
 
 /* ===== 信件阅读页（翻书动画） ===== */
 .reading-overlay {

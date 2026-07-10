@@ -81,6 +81,21 @@
             </div>
           </template>
         </div>
+        <!-- 留言输入框 -->
+        <div v-if="activeTab === 'msg'" class="panel-input-row">
+          <input
+            v-model="msgInput"
+            class="panel-input"
+            placeholder="写下你的 00 后回忆..."
+            maxlength="120"
+            @keyup.enter="sendMessage"
+          />
+          <button
+            class="panel-send-btn"
+            :disabled="!msgInput.trim() || msgSending"
+            @click="sendMessage"
+          >{{ msgSending ? '...' : '发送' }}</button>
+        </div>
       </div>
     </div>
   </div>
@@ -95,6 +110,8 @@ const activeTab = ref('msg')
 const wallMessages = ref([])
 const wallLetters = ref([])
 const danmakuMessages = ref([])
+const msgInput = ref('')
+const msgSending = ref(false)
 
 let refreshTimer = null
 
@@ -109,6 +126,31 @@ const loadData = async () => {
     danmakuMessages.value = msgRes.data || []
   } catch (e) {
     console.warn('加载留言/信件失败:', e.message)
+  }
+}
+
+const sendMessage = async () => {
+  const text = msgInput.value.trim()
+  if (!text || msgSending.value) return
+  msgSending.value = true
+  try {
+    // wall.vue 没有 auth，用本地存储或默认昵称
+    let userName = '匿名同学'
+    if (import.meta.client) {
+      const saved = localStorage.getItem('qianxi_wall_nickname') || ''
+      if (saved) userName = saved
+    }
+    await $fetch('/api/messages', {
+      method: 'POST',
+      body: { userName, message: text }
+    })
+    msgInput.value = ''
+    // 刷新列表
+    await loadData()
+  } catch (e) {
+    console.warn('发送留言失败:', e.message)
+  } finally {
+    msgSending.value = false
   }
 }
 
@@ -356,6 +398,53 @@ onBeforeUnmount(() => {
 .panel-text.letter-panel-text {
   color: rgba(255, 215, 0, 0.25);
   font-style: italic;
+}
+
+/* 输入行 */
+.panel-input-row {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.03);
+}
+.panel-input {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 20px;
+  padding: 8px 14px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  outline: none;
+  transition: all 0.3s;
+  font-family: inherit;
+}
+.panel-input:focus {
+  border-color: rgba(255, 215, 0, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+}
+.panel-input::placeholder {
+  color: rgba(255, 255, 255, 0.1);
+}
+.panel-send-btn {
+  background: rgba(255, 215, 0, 0.08);
+  border: 1px solid rgba(255, 215, 0, 0.15);
+  color: #ffd700;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.panel-send-btn:hover:not(:disabled) {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: rgba(255, 215, 0, 0.3);
+}
+.panel-send-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 /* ===== 响应式 ===== */

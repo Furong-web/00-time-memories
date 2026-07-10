@@ -100,6 +100,11 @@
                           <button class="game-error-btn" @click="iframeError=false; iframeLoading=true; launchGame()">🔄 重新加载</button>
                         </div>
                       </div>
+                      <!-- 悬浮关闭按钮（全屏/最大化时始终可见） -->
+                      <div v-if="gameLaunched && !resultShown && (winMaximized || isFullscreen)" class="game-float-close" @click="closeWin" title="关闭游戏">
+                        <span>✕</span>
+                      </div>
+
                       <iframe
                         v-show="!iframeLoading && !iframeError"
                         ref="iframeRef"
@@ -295,7 +300,8 @@ const closeWin = () => {
 
 // ===== 浏览器全屏（Fullscreen API） =====
 const toggleFullscreen = async () => {
-  const el = iframeRef.value || document.querySelector('.game-screen-overlay')
+  // 用外层容器全屏，确保我们的UI（退出按钮等）仍然可见
+  const el = document.querySelector('.game-screen-overlay') || iframeRef.value
   if (!el) return
   try {
     if (!document.fullscreenElement) {
@@ -786,6 +792,42 @@ defineExpose({ resetPcPuzzle })
 .fullscreen-bar-btns {
   display: flex;
   gap: 8px;
+}
+
+/* 悬浮关闭按钮（全屏/最大化时右下角） */
+.game-float-close {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  z-index: 10;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 80, 80, 0.5);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 80, 80, 0.4);
+  color: white;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  user-select: none;
+  box-shadow: 0 4px 20px rgba(255, 80, 80, 0.3);
+  animation: floatBtnIn 0.3s ease;
+}
+.game-float-close:hover {
+  background: rgba(255, 80, 80, 0.7);
+  transform: scale(1.1);
+  box-shadow: 0 6px 30px rgba(255, 80, 80, 0.5);
+}
+.game-float-close:active {
+  transform: scale(0.95);
+}
+@keyframes floatBtnIn {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 
 /* 未启动/通关占位 */
