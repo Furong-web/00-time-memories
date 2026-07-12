@@ -33,7 +33,7 @@
 6. **📮 给未来 10 年的信** —— 跨时空书信 + 弹幕背景（详见场景 6）。
 
 ### B. 横切能力（贯穿所有场景）
-- **🌐 PWA（移动端 App 化）★**：可"添加到主屏幕"、离线缓存、音频 `CacheFirst`、后台静默更新、全屏运行。
+- **🌐 PWA（移动端 App 化）★**：可"添加到主屏幕"、静态资源缓存（音频 `CacheFirst`）、后台静默更新、全屏运行。
 - **🔋 智能沉浸省电模式（Idle Dimming）★**：60 秒无操作整屏柔和渐暗至 60% 亮度，触碰即亮；兼顾续航与情感留白。
 - **📱 移动端设置面板**：画质档位（流畅/标准/高清）、音量分轨（BGM/金曲/机关音效/旁白）、夜间模式、震动反馈、自动省电、屏幕方向、提示币、存档导出/导入。
 - **💡 提示系统（提示币）**：卡关时消耗提示币查看分步提示；每解锁一个场景奖励 1 枚提示币。
@@ -104,11 +104,11 @@
 | 3D 渲染 | **Three.js** `^0.184` | 磁带 3D 模型、旋转/弹出交互 |
 | 音频 | Web Audio API + `useAudioPlayer` | 播放控制、`AnalyserNode` 频谱可视化、分轨音量 |
 | 状态/存储 | Vue `ref` + `localStorage` | 设置、进度、成绩单、Hint、存档 |
-| PWA | **@vite-pwa/nuxt** `^1.1.1` | Service Worker、manifest、离线缓存 |
+| PWA | **@vite-pwa/nuxt** `^1.1.1` | Service Worker、manifest、静态资源缓存（非离线可用） |
 | 后端 | **Nitro**（Nuxt 内置 Serverless） | `server/api` 提供 11 个 API 接口 |
 | 鉴权 | `bcryptjs` + `jsonwebtoken` | 密码哈希、JWT |
 | 数据库 | **TiDB Cloud / MySQL**（兼容） | 通过 `mysql2` 连接；无配置时自动降级为内存存储 |
-| 部署 | **Vercel**（前端 + Serverless API） | 自动 HTTPS、全球 CDN、Git 自动部署（可替换为国内可直连平台，见部署文档） |
+| 部署 | **本地运行 + Cloudflare 临时隧道**（手机真机测试） | 本地 `npm run dev` 经隧道暴露公网 HTTPS；生产部署（Vercel / GitHub Pages / 持久化数据库）均未实际部署 |
 
 ---
 
