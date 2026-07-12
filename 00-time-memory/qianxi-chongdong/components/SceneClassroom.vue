@@ -45,9 +45,9 @@
           <span class="angle-label">旋转角度</span>
         </div>
         <div class="status-badge" :class="{ 'badge-active': isUnlocked }">
-          <span v-if="!isUnlocked">🔒 锁定</span>
-          <span v-else-if="!tapeInserted">🎵 放入磁带</span>
-          <span v-else-if="lessonDone">✅ 听力完成</span>
+          <span v-if="puzzleStatus === 'locked'">🔒 锁定</span>
+          <span v-else-if="puzzleStatus === 'unlocked'">🎵 放入磁带</span>
+          <span v-else-if="puzzleStatus === 'done'">✅ 听力完成</span>
           <span v-else class="now-playing">{{ isPlaying ? '🎧 ' : '⏸ ' }}{{ lessonInfo }}</span>
         </div>
       </div>
@@ -55,9 +55,9 @@
       <div class="clue-area">
         <div class="clue-icon">{{ tapeInserted ? '📖' : '💡' }}</div>
         <div class="clue-text">
-          <span v-if="!isUnlocked">转动磁带轮到 <strong>180°</strong> 位置……</span>
-          <span v-else-if="!tapeInserted" style="color:#ffd700;">🎵 点击「放入」开始听力测试</span>
-          <span v-else-if="lessonDone" style="color:#ffd700;">✅ 听力测试全部完成！</span>
+          <span v-if="puzzleStatus === 'locked'">转动磁带轮到 <strong>180°</strong> 位置……</span>
+          <span v-else-if="puzzleStatus === 'unlocked'" style="color:#ffd700;">🎵 点击「放入」开始听力测试</span>
+          <span v-else-if="puzzleStatus === 'done'" style="color:#ffd700;">✅ 听力测试全部完成！</span>
           <span v-else style="color:#4ecdc4;">📖 三年级英语 · {{ currentLesson.unit }} · {{ currentLesson.name }}</span>
         </div>
       </div>
@@ -91,7 +91,7 @@
           <span class="key-icon">⏮</span>
         </button>
         <!-- 快退 5s -->
-        <button class="mech-key key-rew" @click="skipBackward" title="快退 5 秒">
+        <button class="mech-key key-rew" @click="skipTime(-5)" title="快退 5 秒">
           <span class="key-icon">⏪</span>
           <span class="key-label">5s</span>
         </button>
@@ -100,7 +100,7 @@
           <span class="key-icon">{{ isPlaying ? '⏸' : '▶️' }}</span>
         </button>
         <!-- 快进 5s -->
-        <button class="mech-key key-ff" @click="skipForward" title="快进 5 秒">
+        <button class="mech-key key-ff" @click="skipTime(5)" title="快进 5 秒">
           <span class="key-icon">⏩</span>
           <span class="key-label">5s</span>
         </button>
@@ -301,6 +301,25 @@ const {
   getAnalyser,
 } = useAudioPlayer()
 
+// ===== 通用工具 =====
+// 播放咔哒声并在 delay 后执行回调
+const clickThen = (fn, delay = 50) => {
+  playClickSound()
+  setTimeout(fn, delay)
+}
+// localStorage 安全读写（JSON 自动序列化 / 反序列化）
+const readStorage = (key, fallback = null) => {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : fallback
+  } catch {
+    return fallback
+  }
+}
+const writeStorage = (key, value) => {
+  try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)) } catch {}
+}
+
 // ===== 课程清单 =====
 // A 面 & B 面
 const lessonsSideA = [
@@ -326,6 +345,13 @@ const currentLesson = computed(() => {
 })
 const lessonInfo = computed(() => {
   return currentLesson.value ? `${currentLesson.value.unit} ${currentLesson.value.name}` : '英语听力'
+})
+// 当前状态机：locked → unlocked → done / playing
+const puzzleStatus = computed(() => {
+  if (!isUnlocked.value) return 'locked'
+  if (!tapeInserted.value) return 'unlocked'
+  if (lessonDone.value) return 'done'
+  return 'playing'
 })
 
 // ===== 状态 =====
@@ -380,13 +406,10 @@ const insertTape = () => {
 // ===== A/B 面翻面 =====
 const flipSide = () => {
   pauseMusic()
-  playClickSound()
   isSideA.value = !isSideA.value
   currentIndex.value = 0
   // 重新播放（仍然 index 0，但 display 变了）
-  setTimeout(() => {
-    playSongByIndex(0)
-  }, 200)
+  clickThen(() => playSongByIndex(0), 200)
 }
 
 // ===== 播放模式 =====
@@ -423,14 +446,12 @@ const onPrev = () => {
   } else {
     currentIndex.value = (currentIndex.value - 1 + len) % len
   }
-  playClickSound()
-  setTimeout(() => playSongByIndex(0), 50)
+  clickThen(() => playSongByIndex(0))
 }
 
 const onNext = () => {
   currentIndex.value = getNextIndex()
-  playClickSound()
-  setTimeout(() => playSongByIndex(0), 50)
+  clickThen(() => playSongByIndex(0))
 }
 
 // ===== 播放/暂停 + 咔嗒 =====
@@ -456,20 +477,11 @@ const onSeek = (e) => {
 }
 
 // ===== 快进/快退（5秒跳转 + 卷轴爆发） =====
-const skipForward = () => {
+const skipTime = (delta) => {
   if (duration.value <= 0) return
   playClickSound()
-  cassette3dRef.value?.spinBurst(1)
-  const newTime = Math.min(currentTime.value + 5, duration.value)
-  progressPercent.value = (newTime / duration.value) * 100
-  seekTo()
-}
-
-const skipBackward = () => {
-  if (duration.value <= 0) return
-  playClickSound()
-  cassette3dRef.value?.spinBurst(-1)
-  const newTime = Math.max(currentTime.value - 5, 0)
+  cassette3dRef.value?.spinBurst(Math.sign(delta))
+  const newTime = Math.max(0, Math.min(currentTime.value + delta, duration.value))
   progressPercent.value = (newTime / duration.value) * 100
   seekTo()
 }
@@ -685,10 +697,7 @@ const showReport = ref(false)
 const reportHistory = ref([])
 
 function loadReport() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    reportHistory.value = raw ? JSON.parse(raw) : []
-  } catch { reportHistory.value = [] }
+  reportHistory.value = readStorage(STORAGE_KEY, [])
 }
 
 function saveReportEntry(lessonName, duration, count) {
@@ -735,19 +744,13 @@ const flowerBoard = ref([])
 
 function updateFlowerBoard(userFlowers) {
   flowerBoard.value = generateFlowerBoard(userFlowers)
-  try {
-    localStorage.setItem(STORAGE_FLOWER, JSON.stringify(userFlowers))
-  } catch {}
+  writeStorage(STORAGE_FLOWER, userFlowers)
 }
 
 // ===== 初始化加载 =====
 function loadLocalData() {
   loadReport()
-  let savedFlowers = 0
-  try {
-    const raw = localStorage.getItem(STORAGE_FLOWER)
-    if (raw) savedFlowers = parseInt(raw) || 0
-  } catch {}
+  const savedFlowers = readStorage(STORAGE_FLOWER, 0) || 0
   flowerBoard.value = generateFlowerBoard(savedFlowers)
 }
 
@@ -761,8 +764,8 @@ onMounted(() => {
   handleKeydown = (e) => {
     if (e.key === 'r') resetPuzzle()
     if (e.key === ' ' && tapeInserted.value && !lessonDone.value) { e.preventDefault(); onTogglePlay() }
-    if (e.key === 'ArrowRight' && tapeInserted.value && !lessonDone.value) skipForward()
-    if (e.key === 'ArrowLeft' && tapeInserted.value && !lessonDone.value) skipBackward()
+    if (e.key === 'ArrowRight' && tapeInserted.value && !lessonDone.value) skipTime(5)
+    if (e.key === 'ArrowLeft' && tapeInserted.value && !lessonDone.value) skipTime(-5)
     if (e.key === 'n' && tapeInserted.value && !lessonDone.value) onNext()
     if (e.key === 'p' && tapeInserted.value && !lessonDone.value) onPrev()
     if (e.key === 'f' && tapeInserted.value && !lessonDone.value) flipSide()
