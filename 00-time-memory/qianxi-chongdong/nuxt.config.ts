@@ -1,14 +1,5 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
-// ===== 部署模式开关 =====
-// 默认（不设置）：SSR 模式，配合 Vercel + TiDB Cloud 等后端，功能最完整
-// 设为 'true'（如部署 GitHub Pages）：纯静态 SSG 模式，无需后端，离线可用
-//   设置方式：环境变量 NUXT_SSG=true（见 .github/workflows/deploy.yml）
-const isSSG = process.env.NUXT_SSG === 'true'
-// 子路径部署（GitHub Project Pages 形如 https://user.github.io/repo/）
-// 留空表示根路径部署（GitHub User/Org Pages 或自定义域名）
-const baseURL = process.env.NUXT_BASE || '/'
-
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -18,11 +9,6 @@ export default defineNuxtConfig({
 
   // ===== PWA 支持（@vite-pwa/nuxt 模块，自动生成 Service Worker 与 manifest）=====
   modules: ['@vite-pwa/nuxt'],
-
-  // 静态托管时资源前缀（子路径部署必须）
-  app: {
-    baseURL,
-  },
 
   pwa: {
     registerType: 'autoUpdate',
@@ -37,8 +23,8 @@ export default defineNuxtConfig({
       display_override: ['standalone', 'minimal-ui'],
       orientation: 'portrait-primary',
       lang: 'zh-CN',
-      scope: baseURL,
-      start_url: baseURL,
+      scope: '/',
+      start_url: '/',
       icons: [
         {
           src: '/pwa-icon.svg',
@@ -57,7 +43,7 @@ export default defineNuxtConfig({
       // 完整离线：预缓存所有 JS / HTML / CSS / 媒体资源
       // 文件名带 hash，配合 autoUpdate 可自动失效旧缓存，避免"缓存旧代码"
       globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,json,mp3,wav,ogg}'],
-      navigateFallback: baseURL,
+      navigateFallback: '/',
       // 静态站点没有 /api，导航回退不要拦截接口请求
       navigateFallbackDenylist: [/\/api\//],
       // Nuxt 产物可能较大，放宽单文件缓存上限到 12MB
@@ -66,7 +52,7 @@ export default defineNuxtConfig({
         {
           // 无后端时（SSG）接口请求直接走网络，失败即失败，避免无谓缓存
           urlPattern: /^https?:\/\/.*\/api\/.*/i,
-          handler: isSSG ? 'NetworkOnly' : 'NetworkFirst',
+          handler: 'NetworkFirst',
           method: 'GET',
         },
         {
