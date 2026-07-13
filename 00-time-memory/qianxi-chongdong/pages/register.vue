@@ -154,7 +154,7 @@ const handleRegister = async () => {
       form.username.trim(),
       form.password,
       form.nickname.trim() || form.username.trim(),
-      form.gender || null
+      form.gender || null  //性别字段传递到后端
     )
     submitting.value = false
 

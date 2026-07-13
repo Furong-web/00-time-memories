@@ -69,6 +69,10 @@ async function loadLRCFile(index) {
   lyricsLoading[index] = false
 }
 
+// ===== 过滤后的歌单（排除英语听力） =====
+const filteredPlaylist = computed(() => playlist.filter(s => s.name !== '英语听力'))
+const filteredIndices = computed(() => filteredPlaylist.value.map(s => playlist.indexOf(s)))
+
 // ===== 模块级状态 =====
 const currentSongIndex = ref(0)
 const currentSong = computed(() => playlist[currentSongIndex.value])
@@ -94,6 +98,7 @@ const currentLyrics = computed(() => {
 
 let audio = null
 let duckTimer = null
+let onEndedCallback = null  // 外部可覆盖 ended 行为
 
 // ===== 可视化分析器（跨组件复用） =====
 let audioCtx = null
@@ -120,7 +125,11 @@ function initAudio() {
   })
   audio.addEventListener('ended', () => {
     isPlaying.value = false
-    nextSong()
+    if (onEndedCallback) {
+      onEndedCallback()
+    } else {
+      nextSong()
+    }
   })
   audio.addEventListener('error', () => {
     console.warn('⚠️ 音频加载失败')
@@ -293,16 +302,38 @@ export function useAudioPlayer() {
     return analyserNode
   }
 
+  // ===== 允许外部接管 ended 行为（如 MP3 场景的循环播放） =====
+  const setOnEnded = (fn) => { onEndedCallback = fn }
+  const clearOnEnded = () => {
+    onEndedCallback = () => nextSongNoEnglish()
+  }
+
+  // 在不含英语听力的歌单内循环切歌
+  const nextSongNoEnglish = () => {
+    const indices = filteredIndices.value
+    if (indices.length === 0) return
+    const cur = currentSongIndex.value
+    const pos = indices.indexOf(cur)
+    const nextPos = (pos + 1) % indices.length
+    const ni = indices[nextPos]
+    loadSong(ni)
+    if (isPlaying.value || audio?.src) {
+      audio.play().then(() => { isPlaying.value = true }).catch(() => {})
+    }
+  }
+
   return {
     playlist, currentSongIndex, currentSong,
+    filteredPlaylist,
     isPlaying, volume, currentTime, duration, progressPercent,
     currentLyrics,
     lyricsData,
     playMusic, pauseMusic, togglePlay,
-    nextSong, prevSong, playSongByIndex,
+    nextSong, prevSong, playSongByIndex, nextSongNoEnglish,
     updateVolume, seekTo, formatTime,
     playClickSound, playUnlockSound, duckMusic,
     resetAudio,
     getAudioElement, getAnalyser,
+    setOnEnded, clearOnEnded,
   }
 }

@@ -150,7 +150,7 @@
 </template>
 
 <script setup>
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useAudioPlayer } from '~/composables/useAudioPlayer'
 
 const emit = defineEmits(['complete', 'unlock'])
@@ -158,7 +158,7 @@ const emit = defineEmits(['complete', 'unlock'])
 // ===== 全局播放器 =====
 const { isPlaying, volume, currentTime: globalTime, currentLyrics, currentSongIndex, currentSong: globalSong,
         playSongByIndex, togglePlay, updateVolume, formatTime, lyricsData,
-        duration, getAudioElement } = useAudioPlayer()
+        duration, getAudioElement, setOnEnded, clearOnEnded } = useAudioPlayer()
 
 // ===== MP3 专用歌曲范围（index 2-4，不分手的恋爱/玫瑰花的葬礼/稻香） =====
 const MP3_SONGS = [2, 3, 4]  // 不分手的恋爱 / 玫瑰花的葬礼 / 稻香
@@ -324,6 +324,15 @@ const pressNext = () => {
     switchMp3Song(1)
   }
 }
+
+// ===== 歌曲结束后在 MP3 三首歌之间循环 =====
+onMounted(() => {
+  setOnEnded(() => switchMp3Song(1))
+})
+
+onBeforeUnmount(() => {
+  clearOnEnded()
+})
 
 // ===== 场景完成 =====
 watch(secretFound, (val) => {
