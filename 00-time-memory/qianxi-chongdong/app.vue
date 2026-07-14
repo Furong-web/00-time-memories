@@ -1,5 +1,5 @@
 <template>
-  <div :class="{ 'night-mode': isNightMode }">
+  <div>
     <!-- 正在验证登录 -->
     <div v-if="authLoading" class="auth-loading">
       <div class="loading-content">
@@ -19,9 +19,7 @@
     <div v-else></div>
 
     <!-- ===== 全局移动端设置面板 ===== -->
-    <ClientOnly>
-      <MobileSettingsPanel />
-    </ClientOnly>
+
 
     <!-- ===== PWA 安装提示按钮 ===== -->
     <div v-if="showInstallPrompt" class="pwa-install-banner">
@@ -35,19 +33,23 @@
         <button class="pwa-install-close" @click="dismissInstallPrompt">✕</button>
       </div>
     </div>
+
+    <!-- ===== PWA 已安装徽章（仅未展示安装横幅时显示） ===== -->
+    <div v-if="pwaInstalled && !showInstallPrompt" class="pwa-installed-badge" title="已安装到桌面">
+      <span class="pwa-installed-icon">✓</span>
+      <span class="pwa-installed-text">已安装</span>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '~/composables/useAuth'
-import { useMobileSettings } from '~/composables/useMobileSettings'
 
 const router = useRouter()
 const route = useRoute()
 
 const { initAuth, isLoggedIn } = useAuth()
-const { isNightMode, startIdleMonitor, setupAutoPause } = useMobileSettings()
 
 const authLoading = ref(true)
 const authReady = ref(false)
@@ -58,8 +60,21 @@ const publicPages = ['/login', '/register']
 
 // ===== PWA 安装提示 =====
 const showInstallPrompt = ref(false)
+const pwaInstalled = ref(false)
 let deferredPrompt = null
 let installPromptDismissed = false
+
+// 检测 PWA 是否已经安装
+function detectPwaInstalled() {
+  if (typeof window === 'undefined') return false
+  // 1. CSS display-mode: standalone（桌面 PWA + Android PWA）
+  if (window.matchMedia('(display-mode: standalone)').matches) return true
+  if (window.matchMedia('(display-mode: fullscreen)').matches) return true
+  if (window.matchMedia('(display-mode: minimal-ui)').matches) return true
+  // 2. iOS Safari "添加到主屏幕"（navigator.standalone）
+  if (window.navigator.standalone === true) return true
+  return false
+}
 
 async function installPWA() {
   if (deferredPrompt) {
@@ -67,6 +82,7 @@ async function installPWA() {
     const result = await deferredPrompt.userChoice
     if (result.outcome === 'accepted') {
       showInstallPrompt.value = false
+      pwaInstalled.value = true
     }
     deferredPrompt = null
   }
@@ -117,27 +133,47 @@ onMounted(async () => {
 
   // ===== 移动端全局功能初始化 =====
 
-  // 1. 省电模式
-  startIdleMonitor()
+  // 1. PWA 安装监听
+  // 3.1 先检测当前是否已安装（iOS / Android / Desktop PWA）
+  pwaInstalled.value = detectPwaInstalled()
 
-  // 2. 后台暂停（仅首页场景需要，由场景自己接管，这里只做全局通知）
-  // 3. PWA 安装监听
+  if (typeof window !== 'undefined') {
+    // 监听 display-mode 变化（用户在浏览器菜单里手动安装）
+    const standaloneQuery = window.matchMedia('(display-mode: standalone)')
+    const handler = () => {
+      const installed = detectPwaInstalled()
+      if (installed && !pwaInstalled.value) {
+        pwaInstalled.value = true
+        showInstallPrompt.value = false
+      }
+    }
+    standaloneQuery.addEventListener('change', handler)
+  }
+
   if (typeof window !== 'undefined' && 'BeforeInstallPromptEvent' in window) {
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault()
+      // 如果已经安装，就不再保存 deferredPrompt
+      if (pwaInstalled.value) return
       deferredPrompt = e
       // 检查是否已被用户关闭
       try {
         installPromptDismissed = localStorage.getItem('qianxi_pwa_dismissed') === 'true'
       } catch {}
-      if (!installPromptDismissed) {
+      if (!installPromptDismissed && !pwaInstalled.value) {
         // 延迟显示安装横幅
-        setTimeout(() => { showInstallPrompt.value = true }, 8000)
+        setTimeout(() => {
+          // 再次检测，避免延迟期间用户已安装
+          if (!pwaInstalled.value && !showInstallPrompt.value) {
+            showInstallPrompt.value = true
+          }
+        }, 8000)
       }
     })
 
     window.addEventListener('appinstalled', () => {
       showInstallPrompt.value = false
+      pwaInstalled.value = true
     })
   }
 })
@@ -372,6 +408,40 @@ body {
   cursor: pointer;
   padding: 4px 6px;
   line-height: 1;
+}
+
+/* ===== PWA 已安装徽章（右下角小标） ===== */
+.pwa-installed-badge {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(78, 205, 196, 0.08);
+  border: 1px solid rgba(78, 205, 196, 0.2);
+  color: rgba(78, 205, 196, 0.6);
+  padding: 4px 10px;
+  border-radius: 14px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  pointer-events: none;
+  user-select: none;
+  animation: badgeFadeIn 0.5s ease;
+}
+@keyframes badgeFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pwa-installed-icon {
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(78, 205, 196, 0.8);
+}
+.pwa-installed-text {
+  font-size: 10px;
+  color: rgba(78, 205, 196, 0.55);
 }
 
 /* ===== 移动端滚动条美化 ===== */

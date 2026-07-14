@@ -16,6 +16,7 @@ const memoryStore = {
   future_letters: [],
   user_progress: {},
   users: [],
+  past_replies: [],
   stats: { total_users: 0, total_messages: 0, total_letters: 0 },
 }
 
@@ -60,6 +61,28 @@ function memoryDB() {
       // SELECT FROM future_letters
       if (sqlUpper.includes('SELECT') && sqlUpper.includes('FROM FUTURE_LETTERS')) {
         return [memoryStore.future_letters]
+      }
+
+      // INSERT INTO past_replies
+      if (sqlUpper.includes('INSERT INTO PAST_REPLIES')) {
+        const row = {
+          id: memoryStore.past_replies.length + 1,
+          user_name: params[0] || '匿名同学',
+          content: params[1] || '',
+          created_at: new Date().toISOString(),
+        }
+        memoryStore.past_replies.unshift(row)
+        return [[{ ...row, insertId: row.id }]]
+      }
+
+      // SELECT FROM past_replies
+      if (sqlUpper.includes('SELECT') && sqlUpper.includes('FROM PAST_REPLIES')) {
+        if (sqlUpper.includes('WHERE USER_NAME')) {
+          const userName = params && params[0]
+          const filtered = memoryStore.past_replies.filter(r => r.user_name === userName)
+          return [filtered]
+        }
+        return [memoryStore.past_replies]
       }
 
       // INSERT/UPDATE user_progress
@@ -137,6 +160,15 @@ const MIGRATION_SQL = `
     target_year INT          NOT NULL,
     content     TEXT         NOT NULL,
     created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_created_at (created_at DESC)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+  CREATE TABLE IF NOT EXISTS past_replies (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    user_name   VARCHAR(50)  NOT NULL DEFAULT '匿名同学',
+    content     TEXT         NOT NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user_name (user_name),
     INDEX idx_created_at (created_at DESC)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

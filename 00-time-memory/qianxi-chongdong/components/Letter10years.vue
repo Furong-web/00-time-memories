@@ -1,65 +1,6 @@
 <template>
   <div class="letter-container" @click.self="stage === 'letter' && (stage = 'letter')">
-    <!-- 弹幕背景 -->
-    <DanmakuWall
-      mode="background"
-      :messages="danmakuMessages"
-      @open-wall="wallOpen = true"
-    />
-
-    <!-- 弹幕留言墙弹窗 -->
-    <div v-if="wallOpen" class="wall-overlay" @click.self="wallOpen = false">
-      <div class="wall-panel">
-        <div class="wall-header">
-          <span>💬 回忆留言墙</span>
-          <button class="wall-close" @click="wallOpen = false">✕</button>
-        </div>
-        <div class="wall-tabs">
-          <button :class="{ active: wallTab === 'msg' }" @click="wallTab = 'msg'">📝 留言弹幕</button>
-          <button :class="{ active: wallTab === 'letter' }" @click="wallTab = 'letter'">📮 未来信</button>
-        </div>
-        <div class="wall-body">
-          <div v-if="wallTab === 'msg'" class="wall-list">
-            <div v-if="wallMessages.length === 0" class="wall-empty">还没有留言，去 QQ 空间留言板留言吧~</div>
-            <div v-for="(m, i) in wallMessages" :key="i" class="wall-item msg-item">
-              <span class="wall-avatar">{{ (m.user_name || '👤').slice(0, 1) }}</span>
-              <div class="wall-content">
-                <span class="wall-name">{{ m.user_name }}</span>
-                <span class="wall-text">{{ m.message }}</span>
-                <span class="wall-time">{{ formatWallTime(m.created_at) }}</span>
-              </div>
-            </div>
-          </div>
-          <div v-if="wallTab === 'letter'" class="wall-list">
-            <div v-if="wallLetters.length === 0" class="wall-empty">还没有人写过信，去给十年后的自己写一封吧~</div>
-            <div v-for="(l, i) in wallLetters" :key="i" class="wall-item letter-item">
-              <span class="wall-avatar">📮</span>
-              <div class="wall-content">
-                <span class="wall-name">{{ l.user_name }} · 写给 {{ l.target_year }} 年后</span>
-                <span class="wall-text letter-text">{{ l.content }}</span>
-                <span class="wall-time">{{ formatWallTime(l.created_at) }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- 留言输入框 -->
-        <div v-if="wallTab === 'msg'" class="wall-input-row">
-          <input
-            v-model="msgInput"
-            class="wall-input"
-            placeholder="写下你的 00 后回忆..."
-            maxlength="120"
-            @keyup.enter="sendMessage"
-          />
-          <button
-            class="wall-send-btn"
-            :disabled="!msgInput.trim() || msgSending"
-            @click="sendMessage"
-          >{{ msgSending ? '...' : '发送' }}</button>
-        </div>
-        <div class="wall-footer">{{ wallMessages.length }} 条留言 · {{ wallLetters.length }} 封信</div>
-      </div>
-    </div>
+    <!-- 信件背景装饰（去掉弹幕） -->
 
     <div class="letter-box">
       <!-- 旧信封装饰 -->
@@ -258,9 +199,15 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import DanmakuWall from './DanmakuWall.vue'
+import { useAuth } from '~/composables/useAuth'
 
+const { user: authUser } = useAuth()
 const emit = defineEmits(['complete', 'restart', 'unlock'])
+
+// 当前登录用户名（用于信件归属）
+const currentUserName = () => {
+  return authUser.value?.nickname || authUser.value?.username || '匿名同学'
+}
 
 const stage = ref('letter')  // 'letter' | 'reply' | 'write' | 'replied'
 const replyText = ref('')
@@ -334,109 +281,29 @@ const addNewLetter = (type) => {
   }
 }
 
-// ===== 弹幕墙状态 =====
-const wallOpen = ref(false)
-const wallTab = ref('msg')
-const wallMessages = ref([])
-const wallLetters = ref([])
-const danmakuMessages = ref([])
-const msgInput = ref('')
-const msgSending = ref(false)
-
-const sendMessage = async () => {
-  const text = msgInput.value.trim()
-  if (!text || msgSending.value) return
-  msgSending.value = true
+const saveFutureLetter = async (content) => {
   try {
-    await $fetch('/api/messages', {
+    await $fetch('/api/future-letters', {
       method: 'POST',
-      body: { userName: '00后回忆者', message: text }
+      body: {
+        userName: currentUserName(),
+        targetYear: 10,
+        content: content.trim()
+      }
     })
-    msgInput.value = ''
-    // 刷新留言并推入弹幕
-    const msgRes = await $fetch('/api/messages')
-    wallMessages.value = msgRes.data || []
-    // 把最新留言也加入弹幕滚动
-    danmakuMessages.value = msgRes.data || []
   } catch (e) {
-    console.warn('发送留言失败:', e.message)
-  } finally {
-    msgSending.value = false
+    console.warn('⚠️ 信件保存失败:', e.message)
   }
-}
-
-// ===== 00 后怀旧弹幕短语池（API 无数据时轮播） =====
-const FALLBACK_DANMAKU = [
-  '还记得那年夏天吗 🌻',
-  'MP3 里全是周杰伦 🎵',
-  '五毛钱一包的辣条 🌶️',
-  'QQ 空间踩一踩 ✨',
-  '非主流发型杀马特 💇',
-  '4399 小游戏玩一天 🎮',
-  '同学录写满了祝福 📝',
-  '校门口的小卖部 🏪',
-  '英语听力永远听不懂 📻',
-  '下课跑去操场疯跑 🏃',
-  '黑板上的倒计时 ⏰',
-  '偷偷传纸条被抓住 📄',
-  '跳皮筋踢毽子  🦶',
-  '超级女声投票 📺',
-  '大头贴贴满铅笔盒 📸',
-  '还珠格格看了八遍 📺',
-  '吃干脆面集卡片 🃏',
-  '翻花绳 东南西北 🙌',
-  '玻璃弹珠 拍画片 🎯',
-  '每天看动画城的日子 🐱',
-  '抄歌词本 贴贴纸 📒',
-  '好想再看一眼老照片 🖼️',
-  '那些年 我们一起追过的女孩 💕',
-  '考试前偷偷背书 📖',
-  '放学路上 夕阳无限好 🌅',
-]
-
-// ===== 加载留言和信件 =====
-const loadWallData = async () => {
-  let apiMessages = []
-  try {
-    const [msgRes, letterRes] = await Promise.all([
-      $fetch('/api/messages'),
-      $fetch('/api/future-letters'),
-    ])
-    apiMessages = msgRes.data || []
-    wallMessages.value = apiMessages
-    wallLetters.value = letterRes.data || []
-  } catch (e) {
-    console.warn('加载留言/信件失败:', e.message)
-  }
-
-  // 混合 API 留言 + 随机怀旧短语（确保弹幕不重复且丰富）
-  const fallback = FALLBACK_DANMAKU
-    .sort(() => Math.random() - 0.5)   // 随机打乱
-    .slice(0, 12)                      // 取 12 条
-    .map(text => ({ message: text }))  // 转成 { message } 格式
-
-  // API 消息不够时用怀旧短语补，够就混入一些
-  const mixed = apiMessages.length >= 8
-    ? [...apiMessages.sort(() => Math.random() - 0.5), ...fallback.slice(0, 6)]
-    : [...apiMessages, ...fallback]
-
-  danmakuMessages.value = mixed.sort(() => Math.random() - 0.5)
-}
-
-const formatWallTime = (t) => {
-  if (!t) return ''
-  const d = new Date(t)
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
 }
 
 const sendReply = async () => {
   if (!replyText.value.trim()) return
 
   if (stage.value === 'reply') {
-    // 给过去的回信 → 保存后引导写信给未来
+    // 给过去的回信 → 保存到数据库 + 本地
     pastReplyText.value = replyText.value
     hasPastReply.value = true
-    await saveFutureLetter(replyText.value)
+    await savePastReply(replyText.value)
     replyText.value = ''
     showFutureGuide.value = true
     stage.value = 'write'
@@ -451,20 +318,17 @@ const sendReply = async () => {
   }
 }
 
-const saveFutureLetter = async (content) => {
+const savePastReply = async (content) => {
   try {
-    await $fetch('/api/future-letters', {
+    await $fetch('/api/past-replies', {
       method: 'POST',
       body: {
-        userName: '00后回忆者',
-        targetYear: 10,
+        userName: currentUserName(),
         content: content.trim()
       }
     })
-    // 刷新弹幕数据
-    loadWallData()
   } catch (e) {
-    console.warn('⚠️ 信件保存失败:', e.message)
+    console.warn('⚠️ 回信保存失败:', e.message)
   }
 }
 
@@ -505,12 +369,10 @@ const resetPuzzle = () => {
   hasFutureLetter.value = false
   showFutureGuide.value = false
   showCelebration.value = false
-  wallOpen.value = false
 }
 defineExpose({ resetPuzzle })
 
 onMounted(() => {
-  loadWallData()
 })
 </script>
 
@@ -1012,83 +874,6 @@ onMounted(() => {
   margin-top: 8px;
   font-style: italic;
 }
-
-/* ===== 留言墙弹窗 ===== */
-.wall-overlay {
-  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-  background: rgba(0,0,0,0.75); backdrop-filter: blur(12px);
-  z-index: 2000; display: flex; align-items: center; justify-content: center;
-  animation: fadeIn .3s ease;
-}
-.wall-panel {
-  width: 90%; max-width: 420px; max-height: 72vh;
-  background: linear-gradient(145deg, #2a1f16, #1a100a);
-  border-radius: 24px; border: 1px solid rgba(255,255,255,0.06);
-  display: flex; flex-direction: column; overflow: hidden;
-}
-.wall-header {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.04);
-  color: #ffd700; font-size: 16px; font-weight: 700; letter-spacing: 2px;
-}
-.wall-close {
-  background: none; border: none; color: rgba(255,255,255,0.3);
-  font-size: 20px; cursor: pointer; padding: 4px 8px;
-}
-.wall-tabs {
-  display: flex; gap: 4px; padding: 8px 16px;
-  border-bottom: 1px solid rgba(255,255,255,0.03);
-}
-.wall-tabs button {
-  flex: 1; background: none; border: 1px solid rgba(255,255,255,0.04);
-  color: rgba(255,255,255,0.2); padding: 8px; border-radius: 12px;
-  font-size: 13px; cursor: pointer; transition: all .3s; font-family: inherit;
-}
-.wall-tabs button.active {
-  color: #ffd700; border-color: rgba(255,215,0,0.15);
-  background: rgba(255,215,0,0.04);
-}
-.wall-body {
-  flex: 1; overflow-y: auto; padding: 8px 16px 16px;
-}
-.wall-body::-webkit-scrollbar { width: 3px; }
-.wall-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); border-radius: 4px; }
-.wall-list { display: flex; flex-direction: column; gap: 8px; }
-.wall-empty {
-  text-align: center; color: rgba(255,255,255,0.1);
-  font-size: 13px; padding: 30px 0;
-}
-.wall-item {
-  display: flex; gap: 10px; background: rgba(255,255,255,0.02);
-  border-radius: 12px; padding: 10px 12px;
-  border: 1px solid rgba(255,255,255,0.02);
-}
-.wall-avatar {
-  width: 28px; height: 28px; border-radius: 50%;
-  background: rgba(255,255,255,0.04); display: flex;
-  align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;
-}
-.wall-content { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.wall-name { font-size: 11px; color: rgba(255,255,255,0.15); }
-.wall-text {
-  font-size: 13px; color: rgba(255,255,255,0.35);
-  line-height: 1.5; word-break: break-all;
-}
-.wall-text.letter-text { font-style: italic; color: rgba(255,215,0,0.25); }
-.wall-time { font-size: 10px; color: rgba(255,255,255,0.06); }
-.wall-footer {
-  text-align: center; font-size: 10px; color: rgba(255,255,255,0.05);
-  padding: 8px; border-top: 1px solid rgba(255,255,255,0.02);
-}
-
-/* 留言输入行 */
-.wall-input-row { display: flex; gap: 8px; padding: 8px 16px 12px; border-top: 1px solid rgba(255,255,255,0.03); }
-.wall-input { flex: 1; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 8px 14px; color: rgba(255,255,255,0.6); font-size: 13px; outline: none; transition: all .3s; font-family: inherit; }
-.wall-input:focus { border-color: rgba(255,215,0,0.2); background: rgba(255,255,255,0.06); }
-.wall-input::placeholder { color: rgba(255,255,255,0.1); }
-.wall-send-btn { background: rgba(255,215,0,0.08); border: 1px solid rgba(255,215,0,0.15); color: #ffd700; padding: 8px 16px; border-radius: 20px; font-size: 13px; cursor: pointer; transition: all .3s; font-family: inherit; white-space: nowrap; }
-.wall-send-btn:hover:not(:disabled) { background: rgba(255,215,0,0.15); border-color: rgba(255,215,0,0.3); }
-.wall-send-btn:disabled { opacity: .3; cursor: not-allowed; }
 
 /* ===== 信件阅读页（翻书动画） ===== */
 .reading-overlay {

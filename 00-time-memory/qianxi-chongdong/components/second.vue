@@ -343,10 +343,6 @@ const clickMessage = async (msg) => {
   if (!msg.isSpecial || msg.revealed) return
   msg.revealed = true
   specialRevealed.value = true
-  // 同步提交到留言墙
-  try {
-    await $fetch('/api/messages', { method: 'POST', body: { userName: '💌 来自角落的信', message: msg.secret?.replace(/<br>/g, '\n') || '' } })
-  } catch (e) {}
   if (navigator.vibrate) navigator.vibrate([20, 30, 20])
 }
 
@@ -361,36 +357,7 @@ watch(showDetailPhone, (val) => {
   else stopPhotoAutoPlay()
 })
 
-// ================================================================
-// 加载 API 留言（合并到留言板）
-// ================================================================
-const loadApiMessages = async () => {
-  try {
-    const res = await $fetch('/api/messages')
-    if (res.success && res.data && res.data.length > 0) {
-      const apiMessages = res.data.map(m => ({
-        avatar: '💬',
-        name: m.user_name || '匿名同学',
-        time: new Date(m.created_at).toLocaleString('zh-CN', { hour12: false }),
-        content: m.message,
-        isSpecial: false,
-        fromApi: true
-      }))
-      // 追加到留言板末尾（放在特殊留言之前）
-      const specialIdx = messages.value.findIndex(m => m.isSpecial)
-      if (specialIdx >= 0) {
-        messages.value.splice(specialIdx, 0, ...apiMessages)
-      } else {
-        messages.value.push(...apiMessages)
-      }
-    }
-  } catch (e) {
-    console.warn('⚠️ 加载留言失败:', e.message)
-  }
-}
-
 onMounted(() => {
-  loadApiMessages()
   // 如果大头贴详情已展开，启动轮播
   if (showDetailPhone.value) startPhotoAutoPlay()
   // 启动手机状态栏实时时钟

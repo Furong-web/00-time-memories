@@ -2,7 +2,7 @@ import useDatabase from '~/server/utils/db'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
-  const { userId, level, unlockedItem } = body
+  const { userId, level, unlockedItem, reset, autoSaveData, deviceId } = body
 
   if (!userId) {
     return { success: false, error: '缺少用户标识' }
@@ -10,6 +10,23 @@ export default defineEventHandler(async (event) => {
 
   const db = await useDatabase()
   if (!db) return { success: false, error: '数据库未连接' }
+
+  // 重置进度：清空解锁项和关卡
+  if (reset) {
+    await db.query(
+      `INSERT INTO user_progress (user_id, current_level, unlocked_items, updated_at)
+       VALUES (?, 1, JSON_ARRAY(), NOW())
+       ON DUPLICATE KEY UPDATE
+         current_level = 1,
+         unlocked_items = JSON_ARRAY(),
+         updated_at = NOW()`,
+      [userId]
+    )
+    return {
+      success: true,
+      data: { currentLevel: 1, unlockedItems: [], reset: true }
+    }
+  }
 
   // 读取当前进度
   const [rows] = await db.query(
@@ -25,7 +42,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // 合并解锁项
-  if (unlockedItem && !unlockedItems.includes(unlockedItem)) {
+  if (unlockedItem && unlockedItem >= 0 && !unlockedItems.includes(unlockedItem)) {
     unlockedItems.push(unlockedItem)
   }
 

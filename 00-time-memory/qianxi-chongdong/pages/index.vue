@@ -73,6 +73,10 @@
           <span v-if="authUser.isAdmin" class="admin-badge">⚙️ 管理</span>
         </div>
         <div class="user-menu-body">
+          <div class="user-menu-item" @click="showUserMenu = false; handleResetProgress()">
+            <span>🔄</span>
+            <span>重置进度</span>
+          </div>
           <div class="user-menu-item" @click="showUserMenu = false; handleLogout()">
             <span>🚪</span>
             <span>退出登录</span>
@@ -82,7 +86,7 @@
     </div>
 
   <!-- 管理员测试模式开关 -->
-  <div v-if="isAdmin" class="mode-toggle test-toggle" :class="{ 'test-active': testModeOverride }" @click="testModeOverride = !testModeOverride" :title="testModeOverride ? '测试模式：所有场景自由切换' : '顺序解锁：需一关一关过'">
+  <div v-if="isAdmin" class="mode-toggle test-toggle" :class="{ 'test-active': testModeOverride }" @click.stop="toggleTestMode" :title="testModeOverride ? '测试模式：所有场景自由切换' : '顺序解锁：需一关一关过'">
     <span class="mode-icon">{{ testModeOverride ? '🔓' : '🔒' }}</span>
     <span class="mode-label">{{ testModeOverride ? '测试中' : '顺序解锁' }}</span>
   </div>
@@ -125,38 +129,38 @@
       </div>
     </Transition>
 
-    <!-- ===== 弹幕墙 + 未来信 ===== -->
-    <div class="wall-btn" :class="{ 'wall-btn-disabled': wallOpen }" @click="!wallOpen && toggleWall()">
-      <span>💬</span>
+    <!-- ===== 我的信件（替换弹幕墙） ===== -->
+    <div class="wall-btn" :class="{ 'wall-btn-disabled': wallOpen }" @click="!wallOpen && toggleMyLetters()">
+      <span>📮</span>
     </div>
 
     <div v-if="wallOpen" class="wall-overlay" @click.self="wallOpen = false">
       <div class="wall-panel">
         <div class="wall-header">
-          <span>💬 回忆留言墙</span>
+          <span>📮 我的信件</span>
           <button class="wall-close" @click="wallOpen = false">✕</button>
         </div>
         <div class="wall-tabs">
-          <button :class="{ active: wallTab === 'msg' }" @click="wallTab = 'msg'">📝 留言弹幕</button>
-          <button :class="{ active: wallTab === 'letter' }" @click="wallTab = 'letter'">📮 未来信</button>
+          <button :class="{ active: wallTab === 'past' }" @click="wallTab = 'past'">📨 回给10年前的自己</button>
+          <button :class="{ active: wallTab === 'future' }" @click="wallTab = 'future'">📮 写给未来的信</button>
         </div>
         <div class="wall-body">
-          <!-- 留言弹幕 -->
-          <div v-if="wallTab === 'msg'" class="wall-list">
-            <div v-if="wallMessages.length === 0" class="wall-empty">还没有留言，去 QQ 空间留言板留言吧~</div>
-            <div v-for="(m, i) in wallMessages" :key="i" class="wall-item msg-item">
-              <span class="wall-avatar">{{ m.user_name?.slice(0,1) || '👤' }}</span>
+          <!-- 给过去的回信 -->
+          <div v-if="wallTab === 'past'" class="wall-list">
+            <div v-if="pastReplies.length === 0" class="wall-empty">还没有回信记录，去信件场景给10年前的自己写一封吧~</div>
+            <div v-for="(r, i) in pastReplies" :key="i" class="wall-item letter-item">
+              <span class="wall-avatar">📨</span>
               <div class="wall-content">
-                <span class="wall-name">{{ m.user_name }}</span>
-                <span class="wall-text">{{ m.message }}</span>
-                <span class="wall-time">{{ formatWallTime(m.created_at) }}</span>
+                <span class="wall-name">{{ r.user_name }} · 回给10年前的自己</span>
+                <span class="wall-text letter-text">{{ r.content }}</span>
+                <span class="wall-time">{{ formatWallTime(r.created_at) }}</span>
               </div>
             </div>
           </div>
-          <!-- 未来信 -->
-          <div v-if="wallTab === 'letter'" class="wall-list">
-            <div v-if="wallLetters.length === 0" class="wall-empty">还没有人写过信，去给十年后的自己写一封吧~</div>
-            <div v-for="(l, i) in wallLetters" :key="i" class="wall-item letter-item">
+          <!-- 写给未来的信 -->
+          <div v-if="wallTab === 'future'" class="wall-list">
+            <div v-if="futureLetters.length === 0" class="wall-empty">还没有写信记录，去信件场景给未来的自己写一封吧~</div>
+            <div v-for="(l, i) in futureLetters" :key="i" class="wall-item letter-item">
               <span class="wall-avatar">📮</span>
               <div class="wall-content">
                 <span class="wall-name">{{ l.user_name }} · 写给 {{ l.target_year }} 年后</span>
@@ -166,24 +170,7 @@
             </div>
           </div>
         </div>
-        <!-- 留言输入框 -->
-        <div v-if="wallTab === 'msg'" class="wall-input-row">
-          <input
-            v-model="msgInput"
-            class="wall-input"
-            placeholder="写下你的 00 后回忆..."
-            maxlength="120"
-            @keyup.enter="sendMessage"
-          />
-          <button
-            class="wall-send-btn"
-            :disabled="!msgInput.trim() || msgSending"
-            @click="sendMessage"
-          >{{ msgSending ? '...' : '发送' }}</button>
-        </div>
-        <div class="wall-footer">{{ wallMessages.length }} 条留言 · {{ wallLetters.length }} 封信
-          <NuxtLink to="/wall" class="wall-fullscreen-link">全屏弹幕 →</NuxtLink>
-        </div>
+        <div class="wall-footer">{{ pastReplies.length }} 条回信 · {{ futureLetters.length }} 封信</div>
       </div>
     </div>
   </div>
@@ -287,48 +274,30 @@ const checkDbHealth = async () => {
   }
 }
 
-// ===== 弹幕墙 + 未来信 =====
+// ===== 我的信件（替换弹幕墙） =====
 const wallOpen = ref(false)
-const wallTab = ref('msg')
-const wallMessages = ref([])
-const wallLetters = ref([])
-const msgInput = ref('')
-const msgSending = ref(false)
+const wallTab = ref('past')
+const pastReplies = ref([])
+const futureLetters = ref([])
 
-const sendMessage = async () => {
-  const text = msgInput.value.trim()
-  if (!text || msgSending.value) return
-  msgSending.value = true
-  try {
-    const userName = authUser.value?.nickname || authUser.value?.username || '匿名同学'
-    await $fetch('/api/messages', {
-      method: 'POST',
-      body: { userName, message: text }
-    })
-    msgInput.value = ''
-    // 刷新留言列表
-    const msgRes = await $fetch('/api/messages')
-    wallMessages.value = msgRes.data || []
-    triggerHaptic(HAPTIC.LIGHT)
-  } catch (e) {
-    console.warn('发送留言失败:', e.message)
-  } finally {
-    msgSending.value = false
-  }
-}
-
-const toggleWall = async () => {
+const toggleMyLetters = async () => {
   wallOpen.value = !wallOpen.value
   if (wallOpen.value) {
+    const userName = authUser.value?.nickname || authUser.value?.username || ''
     try {
-      const [msgRes, letterRes] = await Promise.all([
-        $fetch('/api/messages'),
+      const [pastRes, futureRes] = await Promise.all([
+        $fetch('/api/past-replies', { query: { userName } }),
         $fetch('/api/future-letters'),
       ])
-      wallMessages.value = msgRes.data || []
-      wallLetters.value = letterRes.data || []
+      pastReplies.value = pastRes.data || []
+      // 按当前用户过滤未来信
+      if (userName) {
+        futureLetters.value = (futureRes.data || []).filter(l => l.user_name === userName)
+      } else {
+        futureLetters.value = futureRes.data || []
+      }
     } catch (e) {
-      console.warn('加载留言/信件失败:', e.message)
+      console.warn('加载信件失败:', e.message)
     }
   }
 }
@@ -420,6 +389,10 @@ const resetAll = () => {
 // 普通用户始终顺序解锁
 const testModeOverride = ref(false)
 const testMode = computed(() => isAdmin.value && testModeOverride.value)
+const toggleTestMode = () => {
+  testModeOverride.value = !testModeOverride.value
+  triggerHaptic(HAPTIC.LIGHT)
+}
 
 // ===== 用户标识（来自登录认证） =====
 const userId = computed(() => {
@@ -454,6 +427,14 @@ const loadProgress = async () => {
   } catch (e) {
     console.warn('⚠️ 加载进度失败（后端未启动或无数据库）:', e.message)
   }
+}
+
+// ===== 清空已加载的进度（用于重置场景完成状态） =====
+const clearCompletedProgress = () => {
+  for (let i = 0; i < TOTAL; i++) {
+    completed.value[i] = false
+  }
+  currentScene.value = 0
 }
 
 // ===== 保存进度 =====
@@ -540,6 +521,36 @@ const handleLogout = () => {
   showUserMenu.value = false
   logout()
   window.location.href = '/login'
+}
+
+// ===== 重置进度（清空本地存档 + 服务端进度） =====
+const handleResetProgress = async () => {
+  if (!confirm('确定要重置所有进度吗？此操作不可撤销。')) return
+  triggerHaptic(HAPTIC.LIGHT)
+  // 1. 清空本地自动存档
+  try {
+    localStorage.removeItem('qianxi_autosave')
+  } catch {}
+  // 2. 通知后端清空进度
+  try {
+    await $fetch('/api/progress', {
+      method: 'POST',
+      body: {
+        userId: userId.value,
+        level: 1,
+        unlockedItem: -1,
+        reset: true,
+      }
+    })
+  } catch (e) {
+    console.warn('⚠️ 重置后端进度失败:', e.message)
+  }
+  // 3. 清空前端已加载的进度状态
+  clearCompletedProgress()
+  // 4. 重新加载页面（确保所有场景组件完全重置）
+  setTimeout(() => {
+    window.location.reload()
+  }, 200)
 }
 
 // 点击外部关闭用户菜单
@@ -794,15 +805,17 @@ onUnmounted(() => {
 .mode-toggle.test-toggle:hover{background:rgba(0,0,0,.7);border-color:rgba(255,255,255,.1)}
 .mode-toggle.test-active{border-color:rgba(255,215,0,.15)!important;background:rgba(255,215,0,.04)!important}
 .mode-toggle.test-active .mode-label{color:rgba(255,215,0,0.5)}
+.mode-toggle.test-active .mode-icon{color:#ffd700}
+.mode-toggle:active{transform:scale(0.95)}
 .mode-icon{font-size:14px}
 .mode-label{font-size:11px;color:rgba(255,255,255,.5);white-space:nowrap}
 
-/* ===== 弹幕墙按钮 ===== */
+/* ===== 信件按钮 ===== */
 .wall-btn{position:fixed;top:56px;right:16px;z-index:1000;width:34px;height:34px;background:rgba(0,0,0,.5);backdrop-filter:blur(12px);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid rgba(255,255,255,.06);font-size:16px;transition:all .3s}
 .wall-btn:hover{background:rgba(0,0,0,.7);transform:scale(1.08)}
 .wall-btn-disabled{opacity:0.3;cursor:not-allowed;pointer-events:none;transform:scale(0.9)}
 .wall-btn-disabled:hover{transform:scale(0.9);background:rgba(0,0,0,.5)}
-/* 弹幕墙面板 */
+/* 信件面板 */
 .wall-overlay{position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);z-index:2000;display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
 .wall-panel{width:90%;max-width:400px;max-height:70vh;background:linear-gradient(145deg,#2a1f16,#1a100a);border-radius:24px;border:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;overflow:hidden}
 .wall-header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.04);color:#ffd700;font-size:16px;font-weight:700;letter-spacing:2px}
@@ -821,28 +834,8 @@ onUnmounted(() => {
 .wall-name{font-size:11px;color:rgba(255,255,255,.15)}
 .wall-text{font-size:13px;color:rgba(255,255,255,.35);line-height:1.5;word-break:break-all}
 .wall-text.letter-text{font-style:italic;color:rgba(255,215,0,.25)}
-/* 留言输入行 */
-.wall-input-row{display:flex;gap:8px;padding:8px 16px 12px;border-top:1px solid rgba(255,255,255,.03)}
-.wall-input{flex:1;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:20px;padding:8px 14px;color:rgba(255,255,255,.6);font-size:13px;outline:none;transition:all .3s;font-family:inherit}
-.wall-input:focus{border-color:rgba(255,215,0,.2);background:rgba(255,255,255,.06)}
-.wall-input::placeholder{color:rgba(255,255,255,.1)}
-.wall-send-btn{background:rgba(255,215,0,.08);border:1px solid rgba(255,215,0,.15);color:#ffd700;padding:8px 16px;border-radius:20px;font-size:13px;cursor:pointer;transition:all .3s;font-family:inherit;white-space:nowrap}
-.wall-send-btn:hover:not(:disabled){background:rgba(255,215,0,.15);border-color:rgba(255,215,0,.3)}
-.wall-send-btn:disabled{opacity:.3;cursor:not-allowed}
 .wall-time{font-size:10px;color:rgba(255,255,255,.06)}
 .wall-footer{text-align:center;font-size:10px;color:rgba(255,255,255,.05);padding:8px;border-top:1px solid rgba(255,255,255,.02)}
-.wall-fullscreen-link {
-  display: inline-block;
-  margin-left: 12px;
-  color: rgba(255, 215, 0, 0.4);
-  text-decoration: none;
-  font-size: 11px;
-  transition: all 0.3s;
-  letter-spacing: 1px;
-}
-.wall-fullscreen-link:hover {
-  color: #ffd700;
-}
 
 /* ===== 数据库状态指示器 ===== */
 .db-status {
